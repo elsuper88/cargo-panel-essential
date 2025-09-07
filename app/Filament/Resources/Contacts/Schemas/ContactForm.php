@@ -10,6 +10,13 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\Action;
 use Filament\Tables\Table;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Actions\EditAction as TableEditAction;
+use Filament\Tables\Actions\DeleteAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 
 
 
@@ -19,6 +26,17 @@ class ContactForm
     {
         return $schema
             ->components([
+                Action::make('gestionar_notas')
+                    ->label('Gestionar Notas')
+                    ->icon('heroicon-o-document-text')
+                    ->color('info')
+                    ->modalHeading('Gestión de Notas del Contacto')
+                    ->modalDescription('Administra las notas personales de este contacto. Los datos se mantienen solo durante la sesión.')
+                    ->modalWidth('5xl')
+                    ->modalContent(function () {
+                        return view('filament.actions.custom-data-modal');
+                    }),
+                    
                 \Filament\Forms\Components\TextInput::make('nombre')
                     ->label('Nombre')
                     ->required()
@@ -147,6 +165,12 @@ class ContactForm
                     ->onItemSelected(function ($value, $set) {
                         // Opcional: puedes agregar lógica adicional cuando se selecciona un amigo
                     }),
-            ]);
+
+
+
+                ]);
+            
+     
     }
+
 }
