@@ -15,7 +15,8 @@ class CustomImageProvider implements ProvidesImages
     public function getImage(): Image
     {
         return new Image(
-            'url("/images/embarques-maritimos-1920x1080-2.png")',
+            'url("/images/embarques-maritimos-1920x1080.png")',
+            'Boston Cargo Express'
         );
     }
 }

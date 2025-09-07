@@ -6,6 +6,11 @@ use Filament\Schemas\Schema;
 use Filament\Schemas\JsContent;
 use RalphJSmit\Filament\RecordFinder\Forms\Components\RecordFinder;
 use DefStudio\SearchableInput\Forms\Components\SearchableInput;
+use Filament\Actions\CreateAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\Action;
+use Filament\Tables\Table;
+
 
 
 class ContactForm
@@ -52,6 +57,13 @@ class ContactForm
                         \Filament\Tables\Columns\TextColumn::make('email')
                             ->label('Email')
                             ->searchable(),
+                    ])
+                    ->tableActions([
+                        Action::make("Editar Usuario")
+                                ->form([
+                                    \Filament\Forms\Components\TextInput::make('email')
+                                ]),
+                            
                     ])
                     ->openModalActionLabel('Seleccionar Usuario')
                     ->modalDescription('Busca y selecciona un usuario para asignar a este contacto.'),
@@ -106,9 +118,7 @@ class ContactForm
                     ->placeholder('Buscar contacto...')
                     ->searchUsing(function (string $search, ?\App\Models\Contact $record) {
                         // Solo buscar si hay al menos 2 caracteres para mejorar rendimiento
-                        if (strlen($search) < 2) {
-                            return [];
-                        }
+                       
 
                         // Excluir el contacto actual de la búsqueda para evitar auto-referencia
                         $query = \App\Models\Contact::query()
