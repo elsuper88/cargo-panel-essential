@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Filament\Resources\Senders\Schemas;
+
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Grid;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Toggle;
+
+class SenderForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Datos')
+                    ->columnSpanFull()
+                    ->description('Por favor rellene la información del Remitente')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            
+                            TextInput::make('fname')
+                                ->required()
+                                ->label('Nombre')
+                                ->placeholder('Jhon')
+                                ->maxLength(255),
+                            TextInput::make('lname')
+                                ->required()
+                                ->placeholder('Doe')
+                                ->label('Apellidos')
+                                ->maxLength(255),
+                        ])->columnSpanFull(),
+                
+                        Grid::make(2)->schema([
+                            Select::make('document_type')
+                                ->placeholder('Seleccione el tipo de identificación')
+                                ->label('Tipo de identificación')
+                                ->native(false)
+                                ->options([
+                                    'cedula'     => 'Cédula',
+                                    'pasaporte'  => 'Pasaporte',
+                                    'social'     => 'Social Security Number (SSN)',
+                                ]),
+                
+                            TextInput::make('document_number')
+                                ->maxLength(255)
+                                ->required()
+                                ->placeholder('000-0000000-0')
+                                ->hidden(fn (callable $get) => ! $get('document_type'))
+                                ->label('Número de identificación')
+                                ->visibleJs(<<<'JS'
+                                  $get('document_type') ? true : false
+                                JS)
+                                ->default(null),
+                
+                            TextInput::make('email')
+                                ->email()
+                                ->placeholder('jhon@prueba.com')
+                                ->label('Correo')
+                                ->maxLength(255),
+                        ])->columnSpanFull(),
+
+                        Textarea::make('notes')
+                            ->label('Notas')
+                            ->columnSpanFull(),
+
+                        Toggle::make('newsletter')
+                            ->label('Boletín')
+                            ->required(),
+                    ])
+                    ->columns(2),
+            ]);
+    }
+}
