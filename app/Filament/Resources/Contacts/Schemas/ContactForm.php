@@ -17,6 +17,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\View;
+
 
 
 
@@ -34,7 +36,9 @@ class ContactForm
                     ->modalDescription('Administra las notas personales de este contacto. Los datos se mantienen solo durante la sesión.')
                     ->modalWidth('5xl')
                     ->modalContent(function () {
+                 
                         return view('filament.actions.custom-data-modal');
+
                     }),
                     
                 \Filament\Forms\Components\TextInput::make('nombre')
@@ -85,6 +89,7 @@ class ContactForm
                     ])
                     ->openModalActionLabel('Seleccionar Usuario')
                     ->modalDescription('Busca y selecciona un usuario para asignar a este contacto.'),
+
                 SearchableInput::make('ciudad')
                     ->label('Ciudad')
                     ->options([

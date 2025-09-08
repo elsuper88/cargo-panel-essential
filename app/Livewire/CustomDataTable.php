@@ -22,6 +22,8 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\CreateAction;
 use Filament\Actions\Action;
 use Filament\Support\Enums\Width;
+use Filament\Schemas\JsContent;
+
 
 
 
@@ -34,9 +36,13 @@ class CustomDataTable extends Component implements HasActions, HasSchemas, HasTa
     
     public $data = [];
     public $nextId = 1;
+    public $nombreContacto = 'Sin nombre';
 
     public function mount()
     {
+       $this->dispatch('inicio'); 
+       // $this->nombreContacto = $nombreContacto;
+        
         // Datos iniciales de ejemplo
         $this->data = [
             1 => [
@@ -100,6 +106,7 @@ class CustomDataTable extends Component implements HasActions, HasSchemas, HasTa
             ->send();
     }
 
+
     public function table(Table $table): Table
     {
         return $table
@@ -144,6 +151,10 @@ class CustomDataTable extends Component implements HasActions, HasSchemas, HasTa
             ->recordActions([
                 Action::make('edit')
                     ->modalHeading('Editar nota')
+                    ->modalWidth('md')
+                    ->modalCloseButton(true)
+                    ->modalCancelActionLabel('Cancelar')
+                    ->modalSubmitActionLabel('Guardar')
                     ->fillForm(fn (array $record): array => $record)
                     ->schema([
                         TextInput::make('titulo')
@@ -174,51 +185,56 @@ class CustomDataTable extends Component implements HasActions, HasSchemas, HasTa
                             ])
                             ->required(),
                     ])
-                    ->cancelParentActions('gestionar_notas')
-                    ->modalWidth(Width::FiveExtraLarge)
                     ->action(function (array $data, array $record, $livewire): void {
                         $this->updateRecord($data, $record);
                     }),
                 
             ])
-            // ->headerActions([
-            //     CreateAction::make()
-            //         ->form([
-            //             TextInput::make('titulo')
-            //                 ->label('Título')
-            //                 ->required()
-            //                 ->maxLength(255),
-            //             Textarea::make('descripcion')
-            //                 ->label('Descripción')
-            //                 ->rows(3)
-            //                 ->maxLength(1000),
-            //             DatePicker::make('fecha')
-            //                 ->label('Fecha')
-            //                 ->required()
-            //                 ->default(now()),
-            //             Select::make('prioridad')
-            //                 ->label('Prioridad')
-            //                 ->options([
-            //                     'baja' => 'Baja',
-            //                     'media' => 'Media',
-            //                     'alta' => 'Alta',
-            //                 ])
-            //                 ->required()
-            //                 ->default('media'),
-            //             Select::make('estado')
-            //                 ->label('Estado')
-            //                 ->options([
-            //                     'pendiente' => 'Pendiente',
-            //                     'en_progreso' => 'En Progreso',
-            //                     'completada' => 'Completada',
-            //                 ])
-            //                 ->required()
-            //                 ->default('pendiente'),
-            //         ])
-            //         ->action(function (array $data): void {
-            //             $this->createRecord($data);
-            //         }),
-            // ])
+            ->headerActions([
+                Action::make('create')
+                    ->label('Crear nota')
+                    ->modalHeading('Crear nota')
+                    ->modalWidth('md')
+                    ->modalCloseButton(true)
+                    ->modalSubmitActionLabel('Guardar')
+                    ->schema([
+                        TextInput::make('titulo')
+                            ->label('Título')
+                            ->required()
+                            ->maxLength(255),
+                        Textarea::make('descripcion')
+                            ->label('Descripción')
+                            ->rows(3)
+                            ->maxLength(1000),
+                        DatePicker::make('fecha')
+                            ->label('Fecha')
+                            ->required(),
+                        Select::make('prioridad')
+                            ->label('Prioridad')
+                            ->options([
+                                'baja' => 'Baja',
+                                'media' => 'Media',
+                                'alta' => 'Alta',
+                            ])
+                            ->required(),
+                        Select::make('estado')
+                            ->label('Estado')
+                            ->options([
+                                'pendiente' => 'Pendiente',
+                                'en_progreso' => 'En Progreso',
+                                'completada' => 'Completada',
+                            ])
+                            ->required(),
+                    ])
+                    ->action(function (array $data, $livewire): void {
+                        $this->createRecord($data);
+                    }),
+            ])
+            ->selectable(false)
+            ->heading(JsContent::make(<<<'JS'
+                  (document.querySelector("#form\\.nombre").value) + " " + (document.querySelector("#form\\.apellidos").value);
+                JS
+            ))
             ->emptyStateHeading('No hay notas')
             ->emptyStateDescription('Crea tu primera nota para este contacto.')
             ->emptyStateIcon('heroicon-o-document-text');
