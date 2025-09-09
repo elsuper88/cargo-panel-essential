@@ -63,6 +63,7 @@ class SenderResource extends Resource
             'create' => CreateSender::route('/create'),
             'view' => ViewSender::route('/{record}'),
             'edit' => EditSender::route('/{record}/edit'),
+            'addresses' => Pages\ManageAddresses::route('/{record}/addresses'),
         ];
     }
 
@@ -93,8 +94,7 @@ class SenderResource extends Resource
         return $page->generateNavigationItems([
             Pages\ViewSender::class,
             Pages\EditSender::class,
-            // Nota: Las páginas de gestión (ManageAddresses, ManagePhones, etc.) 
-            // necesitarían ser creadas para replicar completamente la funcionalidad del v3
+            Pages\ManageAddresses::class,
         ]);
     }
 }

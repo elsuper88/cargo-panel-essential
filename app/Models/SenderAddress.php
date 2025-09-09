@@ -25,6 +25,26 @@ class SenderAddress extends Model
         'is_primary'
     ];
 
+    protected static function booted()
+    {
+        static::creating(function ($address) {
+            if ($address->is_primary && $address->sender_id) {
+                $address->sender->addresses()
+                    ->where('is_primary', 1)
+                    ->update(['is_primary' => 0]);
+            }
+        });
+
+        static::updating(function ($address) {
+            if ($address->is_primary && $address->sender_id) {
+                $address->sender->addresses()
+                    ->where('is_primary', 1)
+                    ->where('id', '!=', $address->id)
+                    ->update(['is_primary' => 0]);
+            }
+        });
+    }
+
     public function sender(): BelongsTo
     {
         return $this->belongsTo(Sender::class);
