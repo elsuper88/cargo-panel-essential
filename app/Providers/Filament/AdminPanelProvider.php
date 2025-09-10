@@ -22,6 +22,7 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 use App\Providers\CustomImageProvider;
 use Swis\Filament\Backgrounds\FilamentBackgroundsPlugin;
 use Filament\Enums\ThemeMode;
+use RalphJSmit\Filament\Activitylog\FilamentActivitylog;
 
 
 class AdminPanelProvider extends PanelProvider
@@ -55,9 +56,6 @@ class AdminPanelProvider extends PanelProvider
                 Dashboard::class,
             ])
             ->databaseNotifications()
-            ->resources([
-                config('filament-logger.activity_resource'),
-            ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
                 AccountWidget::class,
@@ -67,6 +65,7 @@ class AdminPanelProvider extends PanelProvider
                 FilamentShieldPlugin::make(),
                 FilamentBackgroundsPlugin::make()
                     ->imageProvider(CustomImageProvider::make()),
+                FilamentActivitylog::make(),
             ])
 
             ->middleware([

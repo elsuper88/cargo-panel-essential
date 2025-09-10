@@ -4,9 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
+
 
 class SenderAddress extends Model
 {
+    use LogsActivity;
+
     protected $guarded = ['id'];
     protected $hidden = ['created_at', 'updated_at'];
 
@@ -53,6 +58,14 @@ class SenderAddress extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['*'])
+            ->logExcept(['created_at', 'updated_at','user_id','id','full_address'])
+            ->logOnlyDirty(true);
     }
 
     public function getFullAddressAttribute(): string

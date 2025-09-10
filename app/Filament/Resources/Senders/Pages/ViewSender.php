@@ -7,10 +7,16 @@ use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
+use BackedEnum;
 
 class ViewSender extends ViewRecord
 {
     protected static string $resource = SenderResource::class;
+
+    protected static ?string $navigationLabel = 'Historial de cambios';
+    protected static string | BackedEnum | null $navigationIcon = 'tabler-history';
+    protected static ?int $navigationSort = 4;
+
 
     public function getBreadcrumbs(): array
     {
@@ -44,7 +50,7 @@ class ViewSender extends ViewRecord
 
         return new HtmlString(<<<HTML
             <span class="fi-header">
-                Cliente <span style="font-size: 25px;font-weight: 200;color: #a9a9a9;"> | $senderName</span>
+                Historial de cambios <span style="font-size: 25px;font-weight: 200;color: #a9a9a9;"> | $senderName</span>
             </span>
             HTML);
     }

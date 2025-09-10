@@ -4,3 +4,4 @@
 @source '../../../../resources/views/filament/**/*';
 @source '../../../../vendor/ralphjsmit/laravel-filament-record-finder/resources/**/*.blade.php';
 @source '../../../../vendor/defstudio/filament-searchable-input/resources/**/*.blade.php';
+@source '../../../../vendor/ralphjsmit/laravel-filament-activitylog/resources/**/*.blade.php';

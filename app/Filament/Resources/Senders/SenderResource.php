@@ -6,6 +6,8 @@ use App\Filament\Resources\Senders\Pages\CreateSender;
 use App\Filament\Resources\Senders\Pages\EditSender;
 use App\Filament\Resources\Senders\Pages\ListSenders;
 use App\Filament\Resources\Senders\Pages\ViewSender;
+use App\Filament\Resources\Senders\Pages\ManageAddresses;
+use App\Filament\Resources\Senders\Pages\ManagePhones;
 use App\Filament\Resources\Senders\Schemas\SenderForm;
 use App\Filament\Resources\Senders\Schemas\SenderInfolist;
 use App\Filament\Resources\Senders\Tables\SendersTable;
@@ -64,6 +66,7 @@ class SenderResource extends Resource
             'view' => ViewSender::route('/{record}'),
             'edit' => EditSender::route('/{record}/edit'),
             'addresses' => Pages\ManageAddresses::route('/{record}/addresses'),
+            'phones' => Pages\ManagePhones::route('/{record}/phones'),
         ];
     }
 
@@ -95,6 +98,7 @@ class SenderResource extends Resource
             Pages\ViewSender::class,
             Pages\EditSender::class,
             Pages\ManageAddresses::class,
+            Pages\ManagePhones::class,
         ]);
     }
 }
