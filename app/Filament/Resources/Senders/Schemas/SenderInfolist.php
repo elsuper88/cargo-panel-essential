@@ -11,8 +11,10 @@ use App\Models\Sender;
 use Filament\Actions\Action;
 //weight
 use App\Models\SenderAddress;
+use App\Models\SenderPhone;
 use App\Filament\Resources\Senders\Schemas\SenderForm;
 use App\Filament\Resources\Senders\Schemas\AddressForm;
+use App\Filament\Resources\Senders\Schemas\PhoneForm;
 use Illuminate\Support\HtmlString;
 
 
@@ -24,7 +26,6 @@ class SenderInfolist
             ->components([
                 Section::make()->schema([
                 Timeline::make()
-                   //formato 12 horas
                     ->itemDateTimeFormat('M d, Y  - h:i A')
                     ->hiddenLabel()
                     ->searchable()
@@ -32,13 +33,20 @@ class SenderInfolist
                     ->emptyStateHeading('Sin registro de actividades')
                     ->emptyStateDescription('No hay actividades registradas para este remitente.')
                     ->emptyStateIcon('tabler-history-off')
-                    ->withRelations(['addresses'])
+                    ->withRelations(['addresses', 'phones'])
                     //if address is the max id or batch_uuid is null, add icon
                     ->itemIcon('*', fn (Activity $activity) => $activity->id == Activity::where('batch_uuid', $activity->batch_uuid)->max('id') || !$activity->batch_uuid ? 'tabler-map-pin-f' : '', [SenderAddress::class])
                     ->itemIconColor('*', 'warning', [SenderAddress::class])
                     //if address is primary and is batch and is the max id, add badge primary
                     ->itemBadge('updated', fn (Activity $activity) => $activity->subject->is_primary && $activity->batch_uuid && $activity->id == Activity::where('batch_uuid', $activity->batch_uuid)->max('id') ? 'Primaria' : '', [SenderAddress::class])
                     ->itemBadgeColor('updated', fn (Activity $activity) => $activity->subject->is_primary ? 'info' : '', [SenderAddress::class])
+                    
+                    //SenderPhone
+                    ->itemIcon('*', fn (Activity $activity) => $activity->id == Activity::where('batch_uuid', $activity->batch_uuid)->max('id') || !$activity->batch_uuid ? 'tabler-phone-f' : '', [SenderPhone::class])
+                    ->itemIconColor('*', 'success', [SenderPhone::class])
+                    ->itemBadge('updated', fn (Activity $activity) => $activity->subject->is_primary && $activity->batch_uuid && $activity->id == Activity::where('batch_uuid', $activity->batch_uuid)->max('id') ? 'Primario' : '', [SenderPhone::class])
+                    ->itemBadgeColor('updated', fn (Activity $activity) => $activity->subject->is_primary ? 'success' : '', [SenderPhone::class])
+                   
                     ->itemBadges([
                         'updated' => function (Activity $activity) {
                             $now = now();
@@ -105,6 +113,43 @@ class SenderInfolist
                                     </span>'
                                 )),
                         ])
+                    ->itemActions(
+                       event: 'updated', 
+                       subjectScopes: [SenderPhone::class],
+                       actions: [
+                            Action::make('view-phone')
+                                ->label('Ver Teléfono')
+                                ->link()
+                                ->hidden(function (array $arguments) {
+                                    $activity = Activity::find($arguments['activity_id']);
+                                
+                                    if (! $activity?->batch_uuid) {
+                                        return false; 
+                                    }
+                                
+                                    $minIdInBatch = Activity::where('batch_uuid', $activity->batch_uuid)->min('id');
+                                    return $activity->id !== $minIdInBatch;
+                                })
+                                ->color('success')
+                                ->icon('heroicon-o-phone')
+                                ->schema(PhoneForm::getSchema())
+                                ->fillForm(function (array $arguments) {
+                                    $activity = Activity::find($arguments['activity_id']);
+                                    $phone = SenderPhone::find($activity->subject_id);
+                                    return $phone->attributesToArray();
+                                })
+                                ->disabledForm() 
+                                ->modalSubmitAction(false)
+                                ->modalWidth('xl')
+                                ->modalHeading(fn (array $arguments) => new HtmlString(
+                                    '<span class="fi-header">
+                                        Ver Teléfono 
+                                        <span style="font-size: 14px;font-weight: 200;color: #a9a9a9;"> | #' 
+                                        . str_pad($activity = Activity::find($arguments['activity_id'])->subject_id, 4, '0', STR_PAD_LEFT) . 
+                                        '</span>
+                                    </span>'
+                                )),
+                        ])
                     //Icon principal de los eventos, para evitar repeticion del mismo icon, esto permite alternarlos
                     //Basado en lo que realmente fue modificado en el batch
                     ->itemIcons([
@@ -135,6 +180,10 @@ class SenderInfolist
                                 'fname' => 'heroicon-o-user',
                                 'email' => 'heroicon-o-envelope',
                                 'newsletter' => 'heroicon-o-newspaper',
+                                'number' => 'heroicon-o-phone',
+                                'type' => 'heroicon-o-device-phone-mobile',
+                                'comment' => 'heroicon-o-chat-bubble-left-right',
+                                'is_primary' => 'heroicon-o-star',
                             ];
                             
                             // Buscar qué campo fue actualizado en el batch
@@ -162,6 +211,7 @@ class SenderInfolist
                         'restored' => 'info',
                     ])
                     ->getRecordTitleUsing(SenderAddress::class, fn (SenderAddress $address) => "#" . str_pad($address->id, 4, '0', STR_PAD_LEFT))
+                    ->getRecordTitleUsing(SenderPhone::class, fn (SenderPhone $phone) => "#" . str_pad($phone->id, 4, '0', STR_PAD_LEFT))
                     ->attributeLabels([
                         'document_number' => 'El número de identificación',
                         'document_type' => 'El tipo de identificación',
@@ -170,7 +220,6 @@ class SenderInfolist
                         'email' => 'El correo electrónico',
                         'newsletter' => 'Si desea recibir notificaciones',
                         'notes' => 'La nota',
-                        'is_primary' => 'Si es la dirección principal',
                         'street' => 'La calle',
                         'street_number' => 'El número de la calle',
                         'city' => 'La ciudad',
@@ -179,12 +228,21 @@ class SenderInfolist
                         'address_no' => 'El número de la dirección',
                         'address_notes' => 'La nota',
                         'country' => 'El país',
+                        'number' => 'El número de teléfono',
+                        'type' => 'El tipo de teléfono',
+                        'comment' => 'El comentario del teléfono',
                     ])
+                    ->attributeLabel('is_primary', 'su condición de dirección principal', [SenderAddress::class])
+                    ->attributeLabel('is_primary', 'su condición de teléfono principal', [SenderPhone::class])
                     ->modifyEventDescriptionUsing(function (string $eventDescription, Activity $activity, string $recordTitle, ?string $causerName, ?string $changesSummary) {
                         
                         //SenderAddress
                         if($activity->subject_type == SenderAddress::class && $changesSummary && !$activity->batch_uuid) return "**{$causerName}** actualizó la dirección **{$recordTitle}** del remitente. Cambio {$changesSummary}";
                         if($activity->subject_type == SenderAddress::class && $changesSummary && !$activity->batch_uuid || $activity->subject_type == SenderAddress::class && !$changesSummary) return "**{$causerName}** actualizó la dirección **{$recordTitle}** del remitente";
+                        
+                        //SenderPhone
+                        if($activity->subject_type == SenderPhone::class && $changesSummary && !$activity->batch_uuid) return "**{$causerName}** actualizó el teléfono **{$recordTitle}** del remitente. Cambio {$changesSummary}";
+                        if($activity->subject_type == SenderPhone::class && $changesSummary && !$activity->batch_uuid || $activity->subject_type == SenderPhone::class && !$changesSummary) return "**{$causerName}** actualizó el teléfono **{$recordTitle}** del remitente";
                         
                         //Sender
                         if (!$changesSummary && $activity->event == 'updated') return "**{$causerName}** actualizó el remitente"; // Sino hay cambios es usado como titulo del batch icon
@@ -197,7 +255,8 @@ class SenderInfolist
                             return $value === 'cedula' ? 'Cédula' : ($value === 'pasaporte' ? 'Pasaporte' : 'Social Security Number (SSN)');
                         },
                         'is_primary' => fn (?bool $value) => $value ? 'Si' : 'No',
-                    ]),
+                    ])
+                    ->attributeValue('type', fn ($value) => $value === 'movil' ? 'Movil' : ($value === 'residencial' ? 'Residencial' : 'Trabajo'), [SenderPhone::class]),
                     ])
                     ->columnSpanFull(),
             ]);

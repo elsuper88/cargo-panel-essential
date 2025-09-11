@@ -20,6 +20,7 @@ use Illuminate\Support\HtmlString;
 use BackedEnum;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Actions\Action;
+use RalphJSmit\Filament\Activitylog\Filament\Actions\TimelineAction;
 
 class ManagePhones extends ManageRelatedRecords
 {
@@ -147,7 +148,7 @@ class ManagePhones extends ManageRelatedRecords
             ->filters([
                 //
             ])
-            ->actions([
+            ->recordActions([
                 ActionGroup::make([
                     Action::make('view-phone')
                         ->label('Ver Teléfono')
@@ -184,6 +185,8 @@ class ManagePhones extends ManageRelatedRecords
                         ->action(function ($data, $record) {
                             $record->update($data);
                         }),
+                    
+                    TimelineAction::make(),
 
                     DeleteAction::make()
                         ->modalHeading('¿Seguro que deseas borrar este teléfono?')
