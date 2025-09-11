@@ -21,6 +21,10 @@ class Sender extends Model
         'fname', 'lname', 'document_number', 'email', 'notes', 'newsletter', 'document_type',
     ];
 
+    protected $casts = [
+        'newsletter' => 'boolean',
+    ];
+
     public function phones(): HasMany
     {
         return $this->hasMany(SenderPhone::class);
@@ -71,7 +75,8 @@ class Sender extends Model
             ->logOnly(['*'])
             ->logExcept(['created_at', 'updated_at'])
             ->logOnlyDirty(true)
-            ->dontSubmitEmptyLogs();
+            ->dontSubmitEmptyLogs()
+            ->useLogName('default');
     }
 
     protected static $dirtyFields = [];
@@ -84,34 +89,36 @@ class Sender extends Model
         static::updating(function ($model) {
             static::$dirtyFields = $model->getDirty();
         });
-    }
 
-    public function tapActivity(Activity $activity, string $eventName)
-    {
-        // Si es un evento de actualización y hay múltiples campos cambiados
-        if ($eventName === 'updated' && !empty(static::$dirtyFields)) {
-            $dirtyFields = static::$dirtyFields;
-            
-            // Si hay más de un campo cambiado, crear logs separados
-            if (count($dirtyFields) > 1) {
-                $batchId = //generate random uuid;
+        // Después de guardar, crear logs individuales solo si hay múltiples campos modificados
+        static::saved(function ($model) {
+            if (!empty(static::$dirtyFields) && count(static::$dirtyFields) > 1) {
+                // Primero eliminar el log original que se creó automáticamente
+                $originalLog = \Spatie\Activitylog\Models\Activity::where('subject_type', get_class($model))
+                    ->where('subject_id', $model->id)
+                    ->whereNull('batch_uuid')
+                    ->where('created_at', '>=', now()->subSeconds(2))
+                    ->orderBy('created_at', 'desc')
+                    ->first();
+                
+                if ($originalLog) {
+                    $originalLog->delete();
+                }
+                
                 $batchId = Str::uuid()->toString();
-
-                // Deshabilitar temporalmente el logging para evitar recursión
-                $this->disableLogging();
                 
                 // Crear un log separado para cada campo cambiado
-                foreach ($dirtyFields as $field => $newValue) {
-                    $oldValue = $this->getOriginal($field);
+                foreach (static::$dirtyFields as $field => $newValue) {
+                    $oldValue = $model->getOriginal($field);
                     
                     // Solo crear log si realmente hay cambio
                     if ($oldValue !== $newValue) {
-                        // Crear directamente en la base de datos para evitar recursión
+                        // Crear directamente en la base de datos
                         \Spatie\Activitylog\Models\Activity::create([
                             'log_name' => 'default',
                             'description' => 'updated',
-                            'subject_type' => get_class($this),
-                            'subject_id' => $this->id,
+                            'subject_type' => get_class($model),
+                            'subject_id' => $model->id,
                             'causer_type' => auth()->user() ? get_class(auth()->user()) : null,
                             'causer_id' => auth()->id(),
                             'event' => 'updated',
@@ -126,19 +133,35 @@ class Sender extends Model
                     }
                 }
                 
-                // Rehabilitar el logging
-                $this->enableLogging();
+                // Crear un activity adicional con el mismo batch pero properties vacías
+                \Spatie\Activitylog\Models\Activity::create([
+                    'log_name' => 'default',
+                    'description' => 'updated',
+                    'subject_type' => get_class($model),
+                    'subject_id' => $model->id,
+                    'causer_type' => auth()->user() ? get_class(auth()->user()) : null,
+                    'causer_id' => auth()->id(),
+                    'event' => 'updated',
+                    'batch_uuid' => $batchId,
+                    'properties' => [],
+                ]);
                 
-                // Limpiar los campos dirty después de procesar
+                // Limpiar los campos dirty
                 static::$dirtyFields = [];
-                
-                // Cancelar la actividad original para evitar duplicados
-                return false;
+            } else {
+                // Si solo hay un campo o ninguno, limpiar los campos dirty sin hacer nada más
+                static::$dirtyFields = [];
             }
+        });
+    }
+
+    public function tapActivity(Activity $activity, string $eventName)
+    {
+        // Si es un evento de actualización y hay múltiples campos cambiados, cancelar el log original
+        if ($eventName === 'updated' && !empty(static::$dirtyFields) && count(static::$dirtyFields) > 1) {
+            // Cancelar la actividad original para evitar duplicados
+            return false;
         }
-        
-        // Limpiar los campos dirty si no se procesaron
-        static::$dirtyFields = [];
         
         return $activity;
     }

@@ -26,6 +26,8 @@ class ManageAddresses extends ManageRelatedRecords
 {
     protected static string $resource = SenderResource::class;
 
+    protected static ?string $title = 'Direcciones';
+
     protected static string $relationship = 'addresses';
 
     protected static ?string $relatedResource = SenderResource::class;
