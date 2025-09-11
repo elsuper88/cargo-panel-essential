@@ -20,6 +20,9 @@ use Illuminate\Support\HtmlString;
 use BackedEnum;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Actions\Action;
+use RalphJSmit\Filament\Activitylog\Filament\Actions\TimelineAction;
+use RalphJSmit\Filament\Activitylog\Filament\Infolists\Components\Timeline;
+use Spatie\Activitylog\Models\Activity;
 
 
 class ManageAddresses extends ManageRelatedRecords
@@ -195,6 +198,162 @@ class ManageAddresses extends ManageRelatedRecords
                         ->form(AddressForm::getSchema())
                         ->action(function ($data, $record) {
                             $record->update($data);
+                        }),
+                    
+                    TimelineAction::make()
+                        ->label('Historial de Cambios')
+                        ->icon('heroicon-o-clock')
+                        ->modifyTimelineUsing(function (Timeline $timeline) {
+                            return $timeline
+                                ->itemDateTimeFormat('M d, Y  - h:i A')
+                                ->hiddenLabel()
+                                ->searchable()
+                                ->causerName(null, 'Sistema')
+                                ->emptyStateHeading('Sin registro de actividades')
+                                ->emptyStateDescription('No hay actividades registradas para esta dirección.')
+                                ->emptyStateIcon('tabler-history-off')
+                                ->itemBadges([
+                                    'updated' => function (Activity $activity) {
+                                        $now = now();
+                                        $activityDate = $activity->created_at;
+                                        //si es max id
+                                        if($activity->batch_uuid && $activity->id == Activity::where('batch_uuid', $activity->batch_uuid)->max('id')){
+                                            if ($activityDate->isToday()) {
+                                                return 'Hoy';
+                                            } elseif ($activityDate->isYesterday()) {
+                                                return 'Ayer';
+                                            } elseif ($activityDate->isSameDay($now->copy()->subDays(2))) {
+                                                return 'Antes de ayer';
+                                            } else {
+                                                return $activityDate->format('F d, Y');
+                                            }
+                                        }
+                                    },
+                                ])
+                                ->itemBadgeColors([
+                                    'updated' => 'warning',
+                                ])
+                                ->itemActions(
+                                   event: 'updated', 
+                                   subjectScopes: [SenderAddress::class],
+                                   actions: [
+                                        Action::make('view-address')
+                                            ->label('Ver Dirección')
+                                            ->link()
+                                            ->hidden(function (array $arguments) {
+                                                $activity = Activity::find($arguments['activity_id']);
+                                            
+                                                if (! $activity?->batch_uuid) {
+                                                    return false; 
+                                                }
+                                            
+                                                $minIdInBatch = Activity::where('batch_uuid', $activity->batch_uuid)->min('id');
+                                                return $activity->id !== $minIdInBatch;
+                                            })
+                                            ->color('success')
+                                            ->icon('heroicon-o-eye')
+                                            ->schema(AddressForm::getSchema())
+                                            ->fillForm(function (array $arguments) {
+                                                $activity = Activity::find($arguments['activity_id']);
+                                                $address = SenderAddress::find($activity->subject_id);
+                                                return $address->attributesToArray();
+                                            })
+                                            ->disabledForm() 
+                                            ->modalSubmitAction(false)
+                                            ->modalWidth('md')
+                                            ->modalHeading(fn (array $arguments) => new HtmlString(
+                                                '<span class="fi-header">
+                                                    Ver Dirección 
+                                                    <span style="font-size: 14px;font-weight: 200;color: #a9a9a9;"> | #' 
+                                                    . str_pad($activity = Activity::find($arguments['activity_id'])->subject_id, 4, '0', STR_PAD_LEFT) . 
+                                                    '</span>
+                                                </span>'
+                                            )),
+                                    ])
+                                //Icon principal de los eventos, para evitar repeticion del mismo icon, esto permite alternarlos
+                                //Basado en lo que realmente fue modificado en el batch
+                                ->itemIcons([
+                                    'created' => 'heroicon-o-plus',
+                                    'updated' => function (Activity $activity) {
+                                        if (!$activity->batch_uuid) {
+                                            return '';
+                                        }
+                                        
+                                        $isLatestInBatch = Activity::where('batch_uuid', $activity->batch_uuid)->max('id') == $activity->id;
+                                        if (!$isLatestInBatch) {
+                                            return '';
+                                        }
+                                        
+                                        $totalActivitiesInBatch = Activity::where('batch_uuid', $activity->batch_uuid)->count();
+                                        
+                                        if ($totalActivitiesInBatch % 2 !== 1) {
+                                            return 'heroicon-s-pencil';
+                                        }
+                                        
+                                        // Mapeo de campos a iconos
+                                        $fieldIconMap = [
+                                            'street' => 'tabler-road',
+                                            'street_number' => 'tabler-hash',
+                                            'city' => 'tabler-building-city',
+                                            'state' => 'tabler-map-pin',
+                                            'zip' => 'tabler-mail',
+                                            'address_no' => 'tabler-hash',
+                                            'address_notes' => 'tabler-note',
+                                            'country' => 'tabler-world',
+                                            'is_primary' => 'heroicon-o-star',
+                                        ];
+                                        
+                                        // Buscar qué campo fue actualizado en el batch
+                                        $updatedField = Activity::where('batch_uuid', $activity->batch_uuid)
+                                            ->get()
+                                            ->pluck('properties')
+                                            ->map(fn($props) => $props['field'] ?? null)
+                                            ->filter()
+                                            ->first();
+                                        
+                                        return $fieldIconMap[$updatedField] ?? '';
+                                    },
+                                ])
+                                // Color basado en la logica de alternar icon en updated
+                                ->itemIconColors([
+                                    'created' => 'success',
+                                    'updated' => function (Activity $activity) {
+                                        if ($activity->batch_uuid) {
+                                            return Activity::where('batch_uuid', $activity->batch_uuid)->max('id') == $activity->id ? 'warning' : 'gray';
+                                        } else {
+                                            return 'gray';
+                                        }
+                                    },
+                                    'deleted' => 'danger',
+                                    'restored' => 'info',
+                                ])
+                                ->getRecordTitleUsing(SenderAddress::class, fn (SenderAddress $address) => "#" . str_pad($address->id, 4, '0', STR_PAD_LEFT))
+                                ->attributeLabels([
+                                    'street' => 'La calle',
+                                    'street_number' => 'El número de la calle',
+                                    'city' => 'La ciudad',
+                                    'state' => 'El estado',
+                                    'zip' => 'El código postal',
+                                    'address_no' => 'El número de la dirección',
+                                    'address_notes' => 'La nota',
+                                    'country' => 'El país',
+                                    'is_primary' => 'Si es la dirección principal',
+                                ])
+                                ->attributeLabel('is_primary', 'su condición de dirección principal', [SenderAddress::class])
+                                ->modifyEventDescriptionUsing(function (string $eventDescription, Activity $activity, string $recordTitle, ?string $causerName, ?string $changesSummary) {
+                                    
+                                    //SenderAddress
+                                    if($activity->subject_type == SenderAddress::class && $changesSummary && !$activity->batch_uuid) return "**{$causerName}** actualizó la dirección **{$recordTitle}** del remitente. Cambio {$changesSummary}";
+                                    if($activity->subject_type == SenderAddress::class && $changesSummary && !$activity->batch_uuid || $activity->subject_type == SenderAddress::class && !$changesSummary) return "**{$causerName}** actualizó la dirección **{$recordTitle}** del remitente";
+                                    
+                                    //Sender
+                                    if (!$changesSummary && $activity->event == 'updated') return "**{$causerName}** actualizó el remitente"; // Sino hay cambios es usado como titulo del batch icon
+                                    if(!$activity->batch_uuid) return "{$eventDescription}"; //si no hay batch_uuid, es un evento individual presentar normal
+                                    return "Cambio {$changesSummary}"; //si hay batch_uuid, es un evento batch presentar cambios solamente
+                                })
+                                ->attributeValues([
+                                    'is_primary' => fn (?bool $value) => $value ? 'Si' : 'No',
+                                ]);
                         }),
 
                     DeleteAction::make()

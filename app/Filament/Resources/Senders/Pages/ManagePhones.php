@@ -19,8 +19,10 @@ use Filament\Actions\DeleteBulkAction;
 use Illuminate\Support\HtmlString;
 use BackedEnum;
 use Filament\Tables\Columns\ToggleColumn;
-use Filament\Actions\Action;
 use RalphJSmit\Filament\Activitylog\Filament\Actions\TimelineAction;
+use RalphJSmit\Filament\Activitylog\Filament\Infolists\Components\Timeline;
+use Spatie\Activitylog\Models\Activity;
+use Filament\Actions\Action;
 
 class ManagePhones extends ManageRelatedRecords
 {
@@ -170,7 +172,7 @@ class ManagePhones extends ManageRelatedRecords
                     Action::make("edit-phone")
                         ->label('Editar Teléfono')
                         ->modalWidth('xl')
-                        ->icon('heroicon-c-pencil-square')
+                        ->icon('heroicon-o-pencil-square')
                         ->fillForm(fn ($record) => $record->attributesToArray())
                         ->modalHeading(fn ($record) => new HtmlString(
                             '<span class="fi-header">
@@ -186,7 +188,152 @@ class ManagePhones extends ManageRelatedRecords
                             $record->update($data);
                         }),
                     
-                    TimelineAction::make(),
+                    TimelineAction::make()
+                        ->label('Historial de Cambios')
+                        ->icon('heroicon-o-clock')
+                        ->modifyTimelineUsing(function (Timeline $timeline) {
+                            return $timeline
+                                ->itemDateTimeFormat('M d, Y  - h:i A')
+                                ->hiddenLabel()
+                                ->searchable()
+                                ->causerName(null, 'Sistema')
+                                ->emptyStateHeading('Sin registro de actividades')
+                                ->emptyStateDescription('No hay actividades registradas para este teléfono.')
+                                ->emptyStateIcon('tabler-history-off')
+                                ->itemBadges([
+                                    'updated' => function (Activity $activity) {
+                                        $now = now();
+                                        $activityDate = $activity->created_at;
+                                        //si es max id
+                                        if($activity->batch_uuid && $activity->id == Activity::where('batch_uuid', $activity->batch_uuid)->max('id')){
+                                            if ($activityDate->isToday()) {
+                                                return 'Hoy';
+                                            } elseif ($activityDate->isYesterday()) {
+                                                return 'Ayer';
+                                            } elseif ($activityDate->isSameDay($now->copy()->subDays(2))) {
+                                                return 'Antes de ayer';
+                                            } else {
+                                                return $activityDate->format('F d, Y');
+                                            }
+                                        }
+                                    },
+                                ])
+                                ->itemBadgeColors([
+                                    'updated' => 'warning',
+                                ])
+                                ->itemActions(
+                                   event: 'updated', 
+                                   subjectScopes: [SenderPhone::class],
+                                   actions: [
+                                        Action::make('view-phone')
+                                            ->label('Ver Teléfono')
+                                            ->link()
+                                            ->hidden(function (array $arguments) {
+                                                $activity = Activity::find($arguments['activity_id']);
+                                            
+                                                if (! $activity?->batch_uuid) {
+                                                    return false; 
+                                                }
+                                            
+                                                $minIdInBatch = Activity::where('batch_uuid', $activity->batch_uuid)->min('id');
+                                                return $activity->id !== $minIdInBatch;
+                                            })
+                                            ->color('success')
+                                            ->icon('heroicon-o-phone')
+                                            ->schema(PhoneForm::getSchema())
+                                            ->fillForm(function (array $arguments) {
+                                                $activity = Activity::find($arguments['activity_id']);
+                                                $phone = SenderPhone::find($activity->subject_id);
+                                                return $phone->attributesToArray();
+                                            })
+                                            ->disabledForm() 
+                                            ->modalSubmitAction(false)
+                                            ->modalWidth('xl')
+                                            ->modalHeading(fn (array $arguments) => new HtmlString(
+                                                '<span class="fi-header">
+                                                    Ver Teléfono 
+                                                    <span style="font-size: 14px;font-weight: 200;color: #a9a9a9;"> | #' 
+                                                    . str_pad($activity = Activity::find($arguments['activity_id'])->subject_id, 4, '0', STR_PAD_LEFT) . 
+                                                    '</span>
+                                                </span>'
+                                            )),
+                                    ])
+                                //Icon principal de los eventos, para evitar repeticion del mismo icon, esto permite alternarlos
+                                //Basado en lo que realmente fue modificado en el batch
+                                ->itemIcons([
+                                    'created' => 'heroicon-o-plus',
+                                    'updated' => function (Activity $activity) {
+                                        if (!$activity->batch_uuid) {
+                                            return '';
+                                        }
+                                        
+                                        $isLatestInBatch = Activity::where('batch_uuid', $activity->batch_uuid)->max('id') == $activity->id;
+                                        if (!$isLatestInBatch) {
+                                            return '';
+                                        }
+                                        
+                                        $totalActivitiesInBatch = Activity::where('batch_uuid', $activity->batch_uuid)->count();
+                                        
+                                        if ($totalActivitiesInBatch % 2 !== 1) {
+                                            return 'heroicon-o-phone';
+                                        }
+                                        
+                                        // Mapeo de campos a iconos
+                                        $fieldIconMap = [
+                                            'number' => 'tabler-number',
+                                            'type' => 'heroicon-o-device-phone-mobile',
+                                            'comment' => 'heroicon-o-chat-bubble-left-right',
+                                            'is_primary' => 'heroicon-o-star',
+                                        ];
+                                        
+                                        // Buscar qué campo fue actualizado en el batch
+                                        $updatedField = Activity::where('batch_uuid', $activity->batch_uuid)
+                                            ->get()
+                                            ->pluck('properties')
+                                            ->map(fn($props) => $props['field'] ?? null)
+                                            ->filter()
+                                            ->first();
+                                        
+                                        return $fieldIconMap[$updatedField] ?? '';
+                                    },
+                                ])
+                                // Color basado en la logica de alternar icon en updated
+                                ->itemIconColors([
+                                    'created' => 'success',
+                                    'updated' => function (Activity $activity) {
+                                        if ($activity->batch_uuid) {
+                                            return Activity::where('batch_uuid', $activity->batch_uuid)->max('id') == $activity->id ? 'info' : 'gray';
+                                        } else {
+                                            return 'gray';
+                                        }
+                                    },
+                                    'deleted' => 'danger',
+                                    'restored' => 'info',
+                                ])
+                                ->getRecordTitleUsing(SenderPhone::class, fn (SenderPhone $phone) => "#" . str_pad($phone->id, 4, '0', STR_PAD_LEFT))
+                                ->attributeLabels([
+                                    'number' => 'El número de teléfono',
+                                    'type' => 'El tipo de teléfono',
+                                    'comment' => 'El comentario del teléfono',
+                                    'is_primary' => 'Si es el teléfono principal',
+                                ])
+                                ->attributeLabel('is_primary', 'su condición de teléfono principal', [SenderPhone::class])
+                                ->modifyEventDescriptionUsing(function (string $eventDescription, Activity $activity, string $recordTitle, ?string $causerName, ?string $changesSummary) {
+                                    
+                                    //SenderPhone
+                                    if($activity->subject_type == SenderPhone::class && $changesSummary && !$activity->batch_uuid) return "**{$causerName}** actualizó el teléfono **{$recordTitle}** del remitente. Cambio {$changesSummary}";
+                                    if($activity->subject_type == SenderPhone::class && $changesSummary && !$activity->batch_uuid || $activity->subject_type == SenderPhone::class && !$changesSummary) return "**{$causerName}** actualizó el teléfono **{$recordTitle}** del remitente";
+                                    
+                                    //Sender
+                                    if (!$changesSummary && $activity->event == 'updated') return "**{$causerName}** actualizó el remitente"; // Sino hay cambios es usado como titulo del batch icon
+                                    if(!$activity->batch_uuid) return "{$eventDescription}"; //si no hay batch_uuid, es un evento individual presentar normal
+                                    return "Cambio {$changesSummary}"; //si hay batch_uuid, es un evento batch presentar cambios solamente
+                                })
+                                ->attributeValues([
+                                    'is_primary' => fn (?bool $value) => $value ? 'Si' : 'No',
+                                ])
+                                ->attributeValue('type', fn ($value) => $value === 'movil' ? 'Movil' : ($value === 'residencial' ? 'Residencial' : 'Trabajo'), [SenderPhone::class]);
+                        }),
 
                     DeleteAction::make()
                         ->modalHeading('¿Seguro que deseas borrar este teléfono?')
