@@ -67,7 +67,6 @@ class AdminPanelProvider extends PanelProvider
                     ->imageProvider(CustomImageProvider::make()),
                 FilamentActivitylog::make(),
             ])
-
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
