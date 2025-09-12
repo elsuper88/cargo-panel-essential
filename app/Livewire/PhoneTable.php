@@ -18,6 +18,7 @@ use Filament\Tables\Contracts\HasTable;
 use Illuminate\Contracts\View\View;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\ActionGroup;
 
 class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
 {
@@ -45,6 +46,11 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
             ->title('Nuevo teléfono agregado')
             ->success()
             ->send();
+
+        // Notificar al padre (página CreateSender) para sincronizar el Repeater "phones"
+        // Eventos específicos y snapshot completo para mantener sincronizado el Repeater
+        $this->dispatch('phone-added', phone: $data);
+        $this->dispatch('phones-sync', phones: array_values($this->data));
     }
 
     public function updateRecord(array $data, array $record)
@@ -55,6 +61,10 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
             ->title('Teléfono actualizado')
             ->success()
             ->send();
+
+        // Eventos de actualización y snapshot completo
+        $this->dispatch('phone-updated', phone: $this->data[$record['id']]);
+        $this->dispatch('phones-sync', phones: array_values($this->data));
     }
 
     public function deleteRecord(array $record)
@@ -65,6 +75,10 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
             ->title('Teléfono eliminado')
             ->success()
             ->send();
+
+        // Evento de eliminación y snapshot completo
+        $this->dispatch('phone-deleted', id: $record['id']);
+        $this->dispatch('phones-sync', phones: array_values($this->data));
     }
 
     public function getData()
@@ -103,20 +117,45 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
                     ->formatStateUsing(fn (bool $state): string => $state ? 'Sí' : 'No'),
             ])
             ->recordActions([
-                Action::make('edit')
-                    ->label('Editar')
-                    ->icon('heroicon-o-pencil')
-                    ->modalHeading('Editar teléfono')
-                    ->modalWidth('md')
-                    ->modalCloseButton(true)
-                    ->modalCancelActionLabel('Cancelar')
-                    ->modalSubmitActionLabel('Guardar')
-                    ->fillForm(fn (array $record): array => $record)
-                    ->schema(PhoneForm::getSchema())
-                    ->action(function (array $data, array $record, $livewire): void {
-                        $this->updateRecord($data, $record);
-                    }),
-               
+                ActionGroup::make([
+                    Action::make('view')
+                        ->label('Ver')
+                        ->icon('heroicon-o-eye')
+                        ->modalHeading('Ver teléfono')
+                        ->modalWidth('md')
+                        ->modalCloseButton(true)
+                        ->modalSubmitAction(false)
+                        ->fillForm(fn (array $record): array => $record)
+                        ->schema(PhoneForm::getSchema())
+                        ->disabledForm(),
+                    
+                    Action::make('edit')
+                        ->label('Editar')
+                        ->icon('heroicon-c-pencil-square')
+                        ->modalHeading('Editar teléfono')
+                        ->modalWidth('md')
+                        ->modalCloseButton(true)
+                        ->modalCancelActionLabel('Cancelar')
+                        ->modalSubmitActionLabel('Guardar')
+                        ->fillForm(fn (array $record): array => $record)
+                        ->schema(PhoneForm::getSchema())
+                        ->action(function (array $data, array $record, $livewire): void {
+                            $this->updateRecord($data, $record);
+                        }),
+                    
+                    Action::make('delete')
+                        ->label('Eliminar')
+                        ->icon('heroicon-o-trash')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('¿Eliminar teléfono?')
+                        ->modalDescription('Esta acción no se puede deshacer.')
+                        ->modalSubmitActionLabel('Sí, eliminar')
+                        ->modalCancelActionLabel('Cancelar')
+                        ->action(function (array $record): void {
+                            $this->deleteRecord($record);
+                        }),
+                ])
             ])
             ->toolbarActions([
                 Action::make('create')

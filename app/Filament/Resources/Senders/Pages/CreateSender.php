@@ -13,6 +13,10 @@ use Filament\Schemas\Components\View;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\TextInput;
+use Livewire\Attributes\On;
+use Filament\Forms\Components\Hidden;
 
 class CreateSender extends CreateRecord
 {
@@ -26,8 +30,37 @@ class CreateSender extends CreateRecord
                     ->tabs([
                         Tab::make('Información Básica')
                             ->icon('heroicon-o-information-circle')
+                            ->id('sender-basic-info')
                             ->schema([
                                 ...SenderForm::configure(Schema::make())->getComponents(),
+                                Repeater::make('addresses')
+                                    //->hidden()
+                                    ->schema([
+                                        Hidden::make('address_no'),
+                                        TextInput::make('address'),
+                                        Hidden::make('department'),
+                                        Hidden::make('city'),
+                                        Hidden::make('state'),
+                                        Hidden::make('zipcode'),
+                                        Hidden::make('country'),
+                                        Hidden::make('address_notes'),
+                                        Hidden::make('is_primary'),
+                                        Hidden::make('user_id'),
+                                        Hidden::make('sender_id'),
+                                    ])
+                                    ->columns(3),
+
+                                Repeater::make('phones')
+                                    //->hidden()
+                                    ->schema([
+                                        TextInput::make('number'),
+                                        Hidden::make('type'),
+                                        Hidden::make('comment'),
+                                        Hidden::make('is_primary'),
+                                        Hidden::make('user_id'),
+                                        Hidden::make('sender_id'),
+                                    ])
+                                    ->columns(3),
                             ]),
                         
                         Tab::make('Direcciones')
@@ -50,36 +83,66 @@ class CreateSender extends CreateRecord
             ]);
     }
 
-    protected function handleRecordCreation(array $data): Model
+    #[On('addresses-sync')]
+    public function onAddressesSync(array $addresses): void
     {
-        // Obtener datos de las tablas
-        $addressData = app(AddressTable::class)->getData();
-        $phoneData = app(PhoneTable::class)->getData();
-
-        // Crear el remitente principal
-        $sender = static::getModel()::create($data);
-
-        // Crear las direcciones relacionadas
-        foreach ($addressData as $address) {
-            $sender->addresses()->create([
-                'street' => $address['street'],
-                'city' => $address['city'],
-                'state' => $address['state'],
-                'zip_code' => $address['zip_code'],
-                'country' => $address['country'],
-                'type' => $address['type'],
-            ]);
+        // Sincroniza solo el Repeater de direcciones, preservando los teléfonos
+        $normalized = [];
+        foreach ($addresses as $address) {
+            $normalized[] = [
+                'address_no' => $address['address_no'] ?? null,
+                'address' => $address['address'] ?? null,
+                'department' => $address['department'] ?? null,
+                'city' => $address['city'] ?? null,
+                'state' => $address['state'] ?? null,
+                'zipcode' => $address['zipcode'] ?? null,
+                'country' => $address['country'] ?? null,
+                'address_notes' => $address['address_notes'] ?? null,
+                'is_primary' => $address['is_primary'] ?? false,
+                'user_id' => $address['user_id'] ?? null,
+                'sender_id' => $address['sender_id'] ?? null,
+            ];
         }
-
-        // Crear los teléfonos relacionados
-        foreach ($phoneData as $phone) {
-            $sender->phones()->create([
-                'number' => $phone['number'],
-                'type' => $phone['type'],
-                'is_primary' => $phone['is_primary'] ?? false,
-            ]);
-        }
-
-        return $sender;
+        
+        // Obtener el estado actual sin disparar validaciones
+        $currentState = $this->data;
+        $currentState['addresses'] = $normalized;
+        
+        $this->form->fill($currentState);
     }
+
+    #[On('phones-sync')]
+    public function onPhonesSync(array $phones): void
+    {
+        // Sincroniza solo el Repeater de teléfonos, preservando las direcciones
+        $normalized = [];
+        foreach ($phones as $phone) {
+            $normalized[] = [
+                'number' => $phone['number'] ?? null,
+                'type' => $phone['type'] ?? null,
+                'comment' => $phone['comment'] ?? null,
+                'is_primary' => $phone['is_primary'] ?? false,
+                'user_id' => $phone['user_id'] ?? null,
+                'sender_id' => $phone['sender_id'] ?? null,
+            ];
+        }
+        
+        // Obtener el estado actual sin disparar validaciones
+        $currentState = $this->data;
+        $currentState['phones'] = $normalized;
+        
+        $this->form->fill($currentState);
+    }
+
+    // Justificar botones del formulario en general a la derecha
+    public function getFormActionsAlignment(): string
+    {
+        return 'right';
+    }
+
+    public function canCreateAnother(): bool
+    {
+        return false;
+    }
+
 }

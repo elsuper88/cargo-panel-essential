@@ -18,6 +18,12 @@ use Filament\Tables\Contracts\HasTable;
 use Illuminate\Contracts\View\View;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\CreateAction;
+use Illuminate\Support\Str;
+use Filament\Tables\Columns\ToggleColumn;
+use Filament\Support\Enums\TextSize;
+
 
 class AddressTable extends Component implements HasActions, HasSchemas, HasTable
 {
@@ -45,6 +51,11 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
             ->title('Nueva dirección agregada')
             ->success()
             ->send();
+
+        // Notificar al padre (página CreateSender) para sincronizar el Repeater "addresses"
+        // Eventos específicos y snapshot completo para mantener sincronizado el Repeater
+        $this->dispatch('address-added', address: $data);
+        $this->dispatch('addresses-sync', addresses: array_values($this->data));
     }
 
     public function updateRecord(array $data, array $record)
@@ -55,6 +66,10 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
             ->title('Dirección actualizada')
             ->success()
             ->send();
+
+        // Eventos de actualización y snapshot completo
+        $this->dispatch('address-updated', address: $this->data[$record['id']]);
+        $this->dispatch('addresses-sync', addresses: array_values($this->data));
     }
 
     public function deleteRecord(array $record)
@@ -65,6 +80,10 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
             ->title('Dirección eliminada')
             ->success()
             ->send();
+
+        // Evento de eliminación y snapshot completo
+        $this->dispatch('address-deleted', id: $record['id']);
+        $this->dispatch('addresses-sync', addresses: array_values($this->data));
     }
 
     public function getData()
@@ -75,52 +94,110 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->records(fn (): array => $this->data)
+            ->records(function (): array {
+                $records = array_values($this->data);
+                $search = method_exists($this, 'getTableSearch') ? (string) $this->getTableSearch() : '';
+                if (! $search) {
+                    return $records;
+                }
+
+                $searchLower = Str::lower($search);
+                return array_values(array_filter($records, function (array $record) use ($searchLower) {
+                    $haystack = implode(' ', [
+                        $record['address_no'] ?? '',
+                        $record['address'] ?? '',
+                        $record['department'] ?? '',
+                        $record['zipcode'] ?? '',
+                        $record['city'] ?? '',
+                        $record['state'] ?? '',
+                        $record['country'] ?? '',
+                        $record['address_notes'] ?? '',
+                    ]);
+                    return Str::contains(Str::lower($haystack), $searchLower);
+                }));
+            })
+            ->recordTitleAttribute('address')
             ->columns([
                 TextColumn::make('address')
-                    ->label('Dirección')
+                    ->label('Dirección del domicilio')
                     ->searchable()
-                    ->sortable(),
-                TextColumn::make('city')
-                    ->label('Ciudad')
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('state')
-                    ->label('Estado')
-                    ->searchable()
-                    ->sortable(),
+                    ->formatStateUsing(fn (array $record) => ($record['address_no'] ?? '') . ' ' . ($record['address'] ?? '') . ' ' . ($record['department'] ?? ''))
+                    ->placeholder('N/A'),
+
                 TextColumn::make('zipcode')
-                    ->label('Código Postal')
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('country')
-                    ->label('País')
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('is_primary')
-                    ->label('Principal')
                     ->badge()
-                    ->color(fn (bool $state): string => $state ? 'success' : 'gray')
-                    ->formatStateUsing(fn (bool $state): string => $state ? 'Sí' : 'No'),
+                    ->color('warning')
+                    ->searchable()
+                    ->label('Código Postal'),
+
+                TextColumn::make('city')
+                    ->searchable(['city', 'state', 'country'])
+                    ->getStateUsing(fn (array $record) => [
+                        $record['city'] ?? null,
+                        $record['state'] ?? null,
+                        $record['country'] ?? null,
+                    ])
+                    ->badge()
+                    ->listWithLineBreaks()
+                    ->limitList(1)
+                    ->expandableLimitedList()
+                    ->label('Location')
+                    ->extraAttributes(['class' => 'columnlist']),
+
+                TextColumn::make('is_primary')
+                    ->label('Primaria')
+                    ->badge()
+                    ->color(fn ($state) => $state ? 'success' : 'gray')
+                    ->formatStateUsing(fn ($state) => $state ? 'Sí' : 'No')
+                    ->icon(fn ($state) => $state ? 'tabler-toggle-right' : 'tabler-toggle-left'),
+
+                TextColumn::make('address_notes')
+                    ->label('Comentario')
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->recordActions([
-                Action::make('edit')
-                    ->label('Editar')
-                    ->icon('heroicon-o-pencil')
-                    ->modalHeading('Editar dirección')
-                    ->modalWidth('md')
-                    ->modalCloseButton(true)
-                    ->modalCancelActionLabel('Cancelar')
-                    ->modalSubmitActionLabel('Guardar')
-                    ->fillForm(fn (array $record): array => $record)
-                    ->schema(AddressForm::getSchema())
-                    ->action(function (array $data, array $record, $livewire): void {
-                        $this->updateRecord($data, $record);
-                    }),
-               
+                ActionGroup::make([
+                    Action::make('view')
+                        ->label('Ver')
+                        ->icon('heroicon-o-eye')
+                        ->modalHeading('Ver dirección')
+                        ->modalWidth('md')
+                        ->modalCloseButton(true)
+                        ->modalSubmitAction(false)
+                        ->fillForm(fn (array $record): array => $record)
+                        ->schema(AddressForm::getSchema())
+                        ->disabledForm(),
+                    
+                    Action::make('edit')
+                        ->label('Editar')
+                        ->icon('heroicon-c-pencil-square')
+                        ->modalHeading('Editar dirección')
+                        ->modalWidth('md')
+                        ->modalCloseButton(true)
+                        ->modalCancelActionLabel('Cancelar')
+                        ->modalSubmitActionLabel('Guardar')
+                        ->fillForm(fn (array $record): array => $record)
+                        ->schema(AddressForm::getSchema())
+                        ->action(function (array $data, array $record, $livewire): void {
+                            $this->updateRecord($data, $record);
+                        }),
+                    
+                    Action::make('delete')
+                        ->label('Eliminar')
+                        ->icon('heroicon-o-trash')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('¿Eliminar dirección?')
+                        ->modalDescription('Esta acción no se puede deshacer.')
+                        ->modalSubmitActionLabel('Sí, eliminar')
+                        ->modalCancelActionLabel('Cancelar')
+                        ->action(function (array $record): void {
+                            $this->deleteRecord($record);
+                        }),
+                ])
             ])
             ->toolbarActions([
-                Action::make('create')
+                CreateAction::make('create')
                     ->label('Agregar dirección')
                     ->icon('heroicon-o-plus')
                     ->modalHeading('Agregar nueva dirección')
