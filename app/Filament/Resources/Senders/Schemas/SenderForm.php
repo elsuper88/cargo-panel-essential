@@ -21,7 +21,6 @@ class SenderForm
                     ->description('Por favor rellene la información del Remitente')
                     ->schema([
                         Grid::make(2)->schema([
-                            
                             TextInput::make('fname')
                                 ->required()
                                 ->label('Nombre')
@@ -36,6 +35,8 @@ class SenderForm
                 
                         Grid::make(2)->schema([
                             Select::make('document_type')
+                                ->reactive()
+                                ->partiallyRenderComponentsAfterStateUpdated(['document_number'])
                                 ->placeholder('Seleccione el tipo de identificación')
                                 ->label('Tipo de identificación')
                                 ->native(false)
@@ -47,9 +48,8 @@ class SenderForm
                 
                             TextInput::make('document_number')
                                 ->maxLength(255)
-                                ->required()
                                 ->placeholder('000-0000000-0')
-                                ->hidden(fn (callable $get) => ! $get('document_type'))
+                                ->required(fn (callable $get) => $get('document_type'))
                                 ->label('Número de identificación')
                                 ->visibleJs(<<<'JS'
                                   $get('document_type') ? true : false

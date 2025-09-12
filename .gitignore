@@ -104,3 +104,4 @@ node_modules/
 /public/js/filament
 
 # Composer
+vendor/codeat3/blade-google-material-design-icons

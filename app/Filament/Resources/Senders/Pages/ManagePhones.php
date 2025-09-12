@@ -321,6 +321,7 @@ class ManagePhones extends ManageRelatedRecords
                                 ->modifyEventDescriptionUsing(function (string $eventDescription, Activity $activity, string $recordTitle, ?string $causerName, ?string $changesSummary) {
                                     
                                     //SenderPhone
+                                    if($activity->subject_type == SenderPhone::class && $activity->event == 'created') return "**{$causerName}** creó el teléfono **{$recordTitle}** del remitente";
                                     if($activity->subject_type == SenderPhone::class && $changesSummary && !$activity->batch_uuid) return "**{$causerName}** actualizó el teléfono **{$recordTitle}** del remitente. Cambio {$changesSummary}";
                                     if($activity->subject_type == SenderPhone::class && $changesSummary && !$activity->batch_uuid || $activity->subject_type == SenderPhone::class && !$changesSummary) return "**{$causerName}** actualizó el teléfono **{$recordTitle}** del remitente";
                                     

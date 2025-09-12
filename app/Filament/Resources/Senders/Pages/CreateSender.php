@@ -6,6 +6,7 @@ use App\Filament\Resources\Senders\SenderResource;
 use App\Filament\Resources\Senders\Schemas\SenderForm;
 use App\Livewire\AddressTable;
 use App\Livewire\PhoneTable;
+use App\Traits\DeviceDetection;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -17,9 +18,14 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\TextInput;
 use Livewire\Attributes\On;
 use Filament\Forms\Components\Hidden;
+use Illuminate\Validation\ValidationException;
+use Filament\Notifications\Notification;
+use Filament\Actions\Action;
 
 class CreateSender extends CreateRecord
 {
+    use DeviceDetection;
+    
     protected static string $resource = SenderResource::class;
 
     public function form(Schema $schema): Schema
@@ -34,10 +40,18 @@ class CreateSender extends CreateRecord
                             ->schema([
                                 ...SenderForm::configure(Schema::make())->getComponents(),
                                 Repeater::make('addresses')
-                                    //->hidden()
+                                    ->extraFieldWrapperAttributes([
+                                        'style' => 'display: none;',
+                                    ])
+                                    ->defaultItems(0)
+                                    ->minItems(1)
+                                    ->validationMessages([
+                                        'min' => 'Debe agregar al menos una dirección',
+                                    ])
+                                    ->relationship()
                                     ->schema([
                                         Hidden::make('address_no'),
-                                        TextInput::make('address'),
+                                        Hidden::make('address'),
                                         Hidden::make('department'),
                                         Hidden::make('city'),
                                         Hidden::make('state'),
@@ -51,9 +65,17 @@ class CreateSender extends CreateRecord
                                     ->columns(3),
 
                                 Repeater::make('phones')
-                                    //->hidden()
+                                    ->extraFieldWrapperAttributes([
+                                        'style' => 'display: none;',
+                                    ])
+                                    ->defaultItems(0)
+                                    ->minItems(1)
+                                    ->validationMessages([
+                                        'min' => 'Debe agregar al menos un teléfono',
+                                    ])
+                                    ->relationship()
                                     ->schema([
-                                        TextInput::make('number'),
+                                        Hidden::make('number'),
                                         Hidden::make('type'),
                                         Hidden::make('comment'),
                                         Hidden::make('is_primary'),
@@ -61,6 +83,8 @@ class CreateSender extends CreateRecord
                                         Hidden::make('sender_id'),
                                     ])
                                     ->columns(3),
+
+                               
                             ]),
                         
                         Tab::make('Direcciones')
@@ -77,7 +101,7 @@ class CreateSender extends CreateRecord
                     ])
                     ->persistTab()
                     ->id('sender-tabs')
-                    ->vertical()
+                    ->vertical(fn() => !static::getDevice()) // Solo vertical en desktop
                     ->contained(false)
                     ->columnSpanFull(),
             ]);
@@ -144,5 +168,28 @@ class CreateSender extends CreateRecord
     {
         return false;
     }
+
+    protected function onValidationError(ValidationException $exception): void
+    {
+        Notification::make()
+            ->title($exception->getMessage())
+            ->danger()
+            ->send();
+    }
+
+    protected function getCreateFormAction(): Action
+    {
+        return parent::getCreateFormAction()
+            ->label('Crear Remitente')
+            ->icon('gmdi-save-o');
+    }
+
+    protected function getCancelFormAction(): Action
+    {
+        return parent::getCancelFormAction()
+            ->label('Cancelar')
+            ->icon('heroicon-o-x-mark');
+    }
+
 
 }

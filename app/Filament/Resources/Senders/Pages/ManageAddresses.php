@@ -105,7 +105,8 @@ class ManageAddresses extends ManageRelatedRecords
                 TextColumn::make('address')
                     ->label('Dirección del domicilio')
                     ->searchable()
-                    ->formatStateUsing(fn ($record) => $record->address_no .' '. $record->address . ' '. $record->department)
+                    ->wrap()
+                    ->formatStateUsing(fn ($record) => $record->full_address)
                     ->placeholder('N/A'),
                 
                 TextColumn::make('zipcode')
@@ -113,24 +114,6 @@ class ManageAddresses extends ManageRelatedRecords
                     ->color('warning')
                     ->searchable()
                     ->label('Código Postal'),
-
-                TextColumn::make('city')
-                    ->searchable([
-                        'city',
-                        'state',
-                        'country',
-                    ])
-                    ->getStateUsing(fn ($record) => [
-                            $record->city,
-                            $record->state,
-                            $record->country,
-                    ])
-                    ->badge()
-                    ->listWithLineBreaks()
-                    ->limitList(1)
-                    ->expandableLimitedList()
-                    ->label('Location')
-                    ->extraAttributes(['class' => 'columnlist']),
 
                 ToggleColumn::make('is_primary')
                     ->label('Primaria')
@@ -343,6 +326,7 @@ class ManageAddresses extends ManageRelatedRecords
                                 ->modifyEventDescriptionUsing(function (string $eventDescription, Activity $activity, string $recordTitle, ?string $causerName, ?string $changesSummary) {
                                     
                                     //SenderAddress
+                                    if($activity->subject_type == SenderAddress::class && $activity->event == 'created') return "**{$causerName}** creó la dirección **{$recordTitle}** del remitente";
                                     if($activity->subject_type == SenderAddress::class && $changesSummary && !$activity->batch_uuid) return "**{$causerName}** actualizó la dirección **{$recordTitle}** del remitente. Cambio {$changesSummary}";
                                     if($activity->subject_type == SenderAddress::class && $changesSummary && !$activity->batch_uuid || $activity->subject_type == SenderAddress::class && !$changesSummary) return "**{$causerName}** actualizó la dirección **{$recordTitle}** del remitente";
                                     

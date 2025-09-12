@@ -56,6 +56,9 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
         // Eventos específicos y snapshot completo para mantener sincronizado el Repeater
         $this->dispatch('address-added', address: $data);
         $this->dispatch('addresses-sync', addresses: array_values($this->data));
+        
+        // Actualizar la tabla para mostrar los nuevos datos con delay
+        $this->js('$wire.refrescar();');
     }
 
     public function updateRecord(array $data, array $record)
@@ -70,6 +73,9 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
         // Eventos de actualización y snapshot completo
         $this->dispatch('address-updated', address: $this->data[$record['id']]);
         $this->dispatch('addresses-sync', addresses: array_values($this->data));
+        
+        // Actualizar la tabla para mostrar los datos actualizados con delay
+        $this->js('$wire.refrescar();');
     }
 
     public function deleteRecord(array $record)
@@ -84,11 +90,19 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
         // Evento de eliminación y snapshot completo
         $this->dispatch('address-deleted', id: $record['id']);
         $this->dispatch('addresses-sync', addresses: array_values($this->data));
+        
+        // Actualizar la tabla para mostrar los datos actualizados con delay
+        $this->js('$wire.refrescar();');
     }
 
     public function getData()
     {
         return $this->data;
+    }
+
+    public function refrescar()
+    {
+        $this->dispatch('refreshTable');
     }
 
     public function table(Table $table): Table
@@ -121,7 +135,40 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
                 TextColumn::make('address')
                     ->label('Dirección del domicilio')
                     ->searchable()
-                    ->formatStateUsing(fn (array $record) => ($record['address_no'] ?? '') . ' ' . ($record['address'] ?? '') . ' ' . ($record['department'] ?? ''))
+                    ->wrap()
+                    ->formatStateUsing(function (array $record) {
+                        $parts = [];
+                        
+                        if (!empty($record['address_no'])) {
+                            $parts[] = $record['address_no'];
+                        }
+                        
+                        if (!empty($record['address'])) {
+                            $parts[] = $record['address'];
+                        }
+                        
+                        if (!empty($record['department'])) {
+                            $parts[] = $record['department'];
+                        }
+                        
+                        if (!empty($record['city'])) {
+                            $parts[] = $record['city'];
+                        }
+                        
+                        if (!empty($record['state'])) {
+                            $parts[] = $record['state'];
+                        }
+                        
+                        if (!empty($record['zipcode'])) {
+                            $parts[] = $record['zipcode'];
+                        }
+                        
+                        if (!empty($record['country'])) {
+                            $parts[] = $record['country'];
+                        }
+                        
+                        return implode(', ', array_filter($parts)) ?: 'N/A';
+                    })
                     ->placeholder('N/A'),
 
                 TextColumn::make('zipcode')
@@ -129,20 +176,6 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
                     ->color('warning')
                     ->searchable()
                     ->label('Código Postal'),
-
-                TextColumn::make('city')
-                    ->searchable(['city', 'state', 'country'])
-                    ->getStateUsing(fn (array $record) => [
-                        $record['city'] ?? null,
-                        $record['state'] ?? null,
-                        $record['country'] ?? null,
-                    ])
-                    ->badge()
-                    ->listWithLineBreaks()
-                    ->limitList(1)
-                    ->expandableLimitedList()
-                    ->label('Location')
-                    ->extraAttributes(['class' => 'columnlist']),
 
                 TextColumn::make('is_primary')
                     ->label('Primaria')
@@ -208,6 +241,7 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
                     ->action(function (array $data, $livewire): void {
                         $this->createRecord($data);
                     }),
+  
             ])
             ->selectable(false)
             ->emptyStateHeading('No hay direcciones')

@@ -51,6 +51,9 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
         // Eventos específicos y snapshot completo para mantener sincronizado el Repeater
         $this->dispatch('phone-added', phone: $data);
         $this->dispatch('phones-sync', phones: array_values($this->data));
+        
+        // Actualizar la tabla para mostrar los nuevos datos con delay
+        $this->js('$wire.refrescar();');
     }
 
     public function updateRecord(array $data, array $record)
@@ -65,6 +68,9 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
         // Eventos de actualización y snapshot completo
         $this->dispatch('phone-updated', phone: $this->data[$record['id']]);
         $this->dispatch('phones-sync', phones: array_values($this->data));
+        
+        // Actualizar la tabla para mostrar los datos actualizados con delay
+        $this->js('$wire.refrescar();');
     }
 
     public function deleteRecord(array $record)
@@ -79,11 +85,19 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
         // Evento de eliminación y snapshot completo
         $this->dispatch('phone-deleted', id: $record['id']);
         $this->dispatch('phones-sync', phones: array_values($this->data));
+        
+        // Actualizar la tabla para mostrar los datos actualizados con delay
+        $this->js('$wire.refrescar();');
     }
 
     public function getData()
     {
         return $this->data;
+    }
+
+    public function refrescar()
+    {
+        $this->dispatch('refreshTable');
     }
 
     public function table(Table $table): Table
@@ -110,30 +124,38 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
                         'trabajo' => 'Trabajo',
                         default => ucfirst($state),
                     }),
+                TextColumn::make('notes')
+                    ->label('Nota')
+                    ->placeholder('N/A'),
                 TextColumn::make('is_primary')
-                    ->label('Principal')
+                    ->label('Primario')
                     ->badge()
-                    ->color(fn (bool $state): string => $state ? 'success' : 'gray')
-                    ->formatStateUsing(fn (bool $state): string => $state ? 'Sí' : 'No'),
+                    ->color(fn ($state) => $state ? 'success' : 'gray')
+                    ->formatStateUsing(fn ($state) => $state ? 'Sí' : 'No')
+                    ->icon(fn ($state) => $state ? 'tabler-toggle-right' : 'tabler-toggle-left'),
+
             ])
             ->recordActions([
+
+                Action::make('view')
+                    ->label('Ver')
+                    ->color('gray')
+                    ->icon('heroicon-o-eye')
+                    ->modalHeading('Ver teléfono')
+                    ->modalWidth('md')
+                    ->modalCloseButton(true)
+                    ->modalSubmitAction(false)
+                    ->fillForm(fn (array $record): array => $record)
+                    ->schema(PhoneForm::getSchema())
+                    ->disabledForm(),
+
                 ActionGroup::make([
-                    Action::make('view')
-                        ->label('Ver')
-                        ->icon('heroicon-o-eye')
-                        ->modalHeading('Ver teléfono')
-                        ->modalWidth('md')
-                        ->modalCloseButton(true)
-                        ->modalSubmitAction(false)
-                        ->fillForm(fn (array $record): array => $record)
-                        ->schema(PhoneForm::getSchema())
-                        ->disabledForm(),
                     
                     Action::make('edit')
                         ->label('Editar')
                         ->icon('heroicon-c-pencil-square')
                         ->modalHeading('Editar teléfono')
-                        ->modalWidth('md')
+                        ->modalWidth('xl')
                         ->modalCloseButton(true)
                         ->modalCancelActionLabel('Cancelar')
                         ->modalSubmitActionLabel('Guardar')
@@ -162,7 +184,7 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
                     ->label('Agregar teléfono')
                     ->icon('heroicon-o-plus')
                     ->modalHeading('Agregar nuevo teléfono')
-                    ->modalWidth('md')
+                    ->modalWidth('xl')
                     ->modalCloseButton(true)
                     ->modalSubmitActionLabel('Agregar')
                     ->schema(PhoneForm::getSchema())

@@ -237,10 +237,12 @@ class SenderInfolist
                     ->modifyEventDescriptionUsing(function (string $eventDescription, Activity $activity, string $recordTitle, ?string $causerName, ?string $changesSummary) {
                         
                         //SenderAddress
+                        if($activity->subject_type == SenderAddress::class && $activity->event == 'created') return "**{$causerName}** creó la dirección **{$recordTitle}** del remitente";
                         if($activity->subject_type == SenderAddress::class && $changesSummary && !$activity->batch_uuid) return "**{$causerName}** actualizó la dirección **{$recordTitle}** del remitente. Cambio {$changesSummary}";
                         if($activity->subject_type == SenderAddress::class && $changesSummary && !$activity->batch_uuid || $activity->subject_type == SenderAddress::class && !$changesSummary) return "**{$causerName}** actualizó la dirección **{$recordTitle}** del remitente";
                         
                         //SenderPhone
+                        if($activity->subject_type == SenderPhone::class && $activity->event == 'created') return "**{$causerName}** creó el teléfono **{$recordTitle}** del remitente";
                         if($activity->subject_type == SenderPhone::class && $changesSummary && !$activity->batch_uuid) return "**{$causerName}** actualizó el teléfono **{$recordTitle}** del remitente. Cambio {$changesSummary}";
                         if($activity->subject_type == SenderPhone::class && $changesSummary && !$activity->batch_uuid || $activity->subject_type == SenderPhone::class && !$changesSummary) return "**{$causerName}** actualizó el teléfono **{$recordTitle}** del remitente";
                         
