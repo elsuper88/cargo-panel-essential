@@ -33,6 +33,7 @@ class ViewSender extends ViewRecord
         return [
             '/senders'  => 'Remitentes',
             ""          => $senderName,
+            "/senders/{$sender->id}"          => "Historial de cambios",
         ];
     }
 

@@ -23,6 +23,10 @@ use Filament\Actions\Action;
 use RalphJSmit\Filament\Activitylog\Filament\Actions\TimelineAction;
 use RalphJSmit\Filament\Activitylog\Filament\Infolists\Components\Timeline;
 use Spatie\Activitylog\Models\Activity;
+use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+use App\Models\User;
 
 
 class ManageAddresses extends ManageRelatedRecords
@@ -91,7 +95,32 @@ class ManageAddresses extends ManageRelatedRecords
                 ->modalSubmitActionLabel('Guardar')
                 ->action(function ($data) {
                     $sender = $this->getRecord();
-                    $sender->addresses()->create($data);
+                    $address = $sender->addresses()->create($data);
+                    
+                    // Notificación local
+                    Notification::make()
+                        ->success()
+                        ->icon('heroicon-o-map-pin')
+                        ->title('Dirección creada')
+                        ->body('La dirección ha sido creada satisfactoriamente.')
+                        ->send();
+                    
+                    // Notificación de base de datos para todos los usuarios
+                    $user = Auth::user();
+                    Notification::make()
+                        ->success()
+                        ->icon('heroicon-o-map-pin')
+                        ->title("{$user->name} creó una nueva dirección")
+                        ->body('Se ha creado una nueva dirección para el remitente ' . Str::markdown('**' . str_pad(intval($sender->id), 4, '0', STR_PAD_LEFT) . '**') . '.')
+                        ->actions([
+                            Action::make('view')
+                                ->button()
+                                ->label('Ver dirección')
+                                ->icon('heroicon-o-eye')
+                                ->link()
+                                ->url($this->getResource()::getUrl('addresses', ['record' => $sender]), shouldOpenInNewTab: true),
+                        ])
+                        ->sendToDatabase(User::all());
                 }),
         ];
     }
@@ -181,6 +210,32 @@ class ManageAddresses extends ManageRelatedRecords
                         ->form(AddressForm::getSchema())
                         ->action(function ($data, $record) {
                             $record->update($data);
+                            
+                            // Notificación local
+                            Notification::make()
+                                ->success()
+                                ->icon('heroicon-o-pencil-square')
+                                ->title('Dirección actualizada')
+                                ->body('La dirección ha sido actualizada satisfactoriamente.')
+                                ->send();
+                            
+                            // Notificación de base de datos para todos los usuarios
+                            $user = Auth::user();
+                            $sender = $this->getRecord();
+                            Notification::make()
+                                ->success()
+                                ->icon('heroicon-o-pencil-square')
+                                ->title("{$user->name} actualizó una dirección")
+                                ->body('Se ha actualizado una dirección del remitente ' . Str::markdown('**' . str_pad(intval($sender->id), 4, '0', STR_PAD_LEFT) . '**') . '.')
+                                ->actions([
+                                    Action::make('view')
+                                        ->button()
+                                        ->label('Ver dirección')
+                                        ->icon('heroicon-o-eye')
+                                        ->link()
+                                        ->url($this->getResource()::getUrl('addresses', ['record' => $sender]), shouldOpenInNewTab: true),
+                                ])
+                                ->sendToDatabase(User::all());
                         }),
                     
                     TimelineAction::make()
@@ -344,7 +399,36 @@ class ManageAddresses extends ManageRelatedRecords
                         ->modalHeading('¿Seguro que deseas borrar esta dirección?')
                         ->modalDescription('Esta acción es irreversible.')
                         ->modalSubmitActionLabel('Sí, Borrar')
-                        ->modalCancelActionLabel('Cancelar'),
+                        ->modalCancelActionLabel('Cancelar')
+                        ->action(function ($record) {
+                            $sender = $this->getRecord();
+                            $record->delete();
+                            
+                            // Notificación local
+                            Notification::make()
+                                ->success()
+                                ->icon('heroicon-o-trash')
+                                ->title('Dirección eliminada')
+                                ->body('La dirección ha sido eliminada satisfactoriamente.')
+                                ->send();
+                            
+                            // Notificación de base de datos para todos los usuarios
+                            $user = Auth::user();
+                            Notification::make()
+                                ->success()
+                                ->icon('heroicon-o-trash')
+                                ->title("{$user->name} eliminó una dirección")
+                                ->body('Se ha eliminado una dirección del remitente ' . Str::markdown('**' . str_pad(intval($sender->id), 4, '0', STR_PAD_LEFT) . '**') . '.')
+                                ->actions([
+                                    Action::make('view')
+                                        ->button()
+                                        ->label('Ver direcciones')
+                                        ->icon('heroicon-o-eye')
+                                        ->link()
+                                        ->url($this->getResource()::getUrl('addresses', ['record' => $sender]), shouldOpenInNewTab: true),
+                                ])
+                                ->sendToDatabase(User::all());
+                        }),
                 ]),
             ])
             ->bulkActions([

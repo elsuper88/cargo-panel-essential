@@ -9,6 +9,12 @@ use Filament\Resources\Pages\EditRecord;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
 use BackedEnum;
+use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Auth;
+use App\Models\User;
+use Filament\Actions\Action;
+use Illuminate\Support\Str;
+
 
 class EditSender extends EditRecord
 {
@@ -71,5 +77,36 @@ class EditSender extends EditRecord
     public function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('index');
+    }
+
+    // Customize frontendnotification after save
+    protected function getSavedNotification(): ?Notification
+    {
+        return Notification::make()
+            ->success()
+            ->icon('heroicon-o-check-circle')
+            ->title('Remitente actualizado')
+            ->body('El remitente ha sido actualizado satisfactoriamente.');
+    }
+
+    protected function afterSave(): void
+    {
+       //Db notification after save
+       $user = Auth::user();
+
+       Notification::make()
+            ->success()
+            ->icon('heroicon-o-check-circle')
+            ->title("{$user->name} actualizó el remitente.")
+            ->body('El remitente' . Str::markdown('**' . str_pad(intval($this->getRecord()->id), 4, '0', STR_PAD_LEFT) . '**') .' ha sido actualizado satisfactoriamente.')
+            ->actions([
+                Action::make('view')
+                    ->button()
+                    ->label('Ver remitente')
+                    ->icon('heroicon-o-eye')
+                    ->link()
+                    ->url($this->getResource()::getUrl('edit', ['record' => $this->getRecord()]), shouldOpenInNewTab: true),
+            ])
+            ->sendToDatabase(User::all());
     }
 }

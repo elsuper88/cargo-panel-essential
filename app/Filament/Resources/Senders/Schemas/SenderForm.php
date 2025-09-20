@@ -25,12 +25,16 @@ class SenderForm
                                 ->required()
                                 ->label('Nombre')
                                 ->placeholder('Jhon')
-                                ->maxLength(255),
+                                ->validationMessages([
+                                    'required' => 'El nombre es requerido',
+                                ]),
                             TextInput::make('lname')
                                 ->required()
                                 ->placeholder('Doe')
                                 ->label('Apellidos')
-                                ->maxLength(255),
+                                ->validationMessages([
+                                    'required' => 'Los apellidos son requeridos',
+                                ]),
                         ])->columnSpanFull(),
                 
                         Grid::make(2)->schema([
@@ -54,7 +58,10 @@ class SenderForm
                                 ->visibleJs(<<<'JS'
                                   $get('document_type') ? true : false
                                 JS)
-                                ->default(null),
+                                ->default(null)
+                                ->validationMessages([
+                                    'required' => 'El número de identificación es requerido',
+                                ]),
                 
                             TextInput::make('email')
                                 ->email()

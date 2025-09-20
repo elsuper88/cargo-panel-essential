@@ -9,6 +9,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Select;
 use App\Filament\Resources\Senders\Schemas\AddressForm;
 use Filament\Notifications\Notification;
+use App\Models\User;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
@@ -19,7 +20,6 @@ use Illuminate\Contracts\View\View;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ActionGroup;
-use Filament\Actions\CreateAction;
 use Illuminate\Support\Str;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Support\Enums\TextSize;
@@ -47,10 +47,15 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
         $this->data[$this->nextId] = $data;
         $this->nextId++;
         
-        Notification::make()
-            ->title('Nueva dirección agregada')
-            ->success()
-            ->send();
+        // Enviar notificación a todos los usuarios cuando se crea una dirección
+        $addressText = trim(($data['address_no'] ?? '') . ' ' . ($data['address'] ?? '') . ' ' . ($data['department'] ?? ''));
+        
+            Notification::make()
+                ->title('Nueva Dirección Creada')
+                ->body("Se ha agregado satisfactoriamente la dirección")
+                ->iconColor('warning')
+                ->icon('heroicon-o-map-pin')
+                ->send();
 
         // Notificar al padre (página CreateSender) para sincronizar el Repeater "addresses"
         // Eventos específicos y snapshot completo para mantener sincronizado el Repeater
@@ -209,6 +214,7 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
                         ->modalCloseButton(true)
                         ->modalCancelActionLabel('Cancelar')
                         ->modalSubmitActionLabel('Guardar')
+                        ->successNotification(null)
                         ->fillForm(fn (array $record): array => $record)
                         ->schema(AddressForm::getSchema())
                         ->action(function (array $data, array $record, $livewire): void {
@@ -224,13 +230,15 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
                         ->modalDescription('Esta acción no se puede deshacer.')
                         ->modalSubmitActionLabel('Sí, eliminar')
                         ->modalCancelActionLabel('Cancelar')
+                        ->successNotification(null)
                         ->action(function (array $record): void {
                             $this->deleteRecord($record);
                         }),
                 ])
             ])
             ->toolbarActions([
-                CreateAction::make('create')
+                Action::make('create')
+                    ->successNotification(null)
                     ->label('Agregar dirección')
                     ->icon('heroicon-o-plus')
                     ->modalHeading('Agregar nueva dirección')
@@ -238,7 +246,7 @@ class AddressTable extends Component implements HasActions, HasSchemas, HasTable
                     ->modalCloseButton(true)
                     ->modalSubmitActionLabel('Agregar')
                     ->schema(AddressForm::getSchema())
-                    ->action(function (array $data, $livewire): void {
+                    ->action(function (array $data): void {
                         $this->createRecord($data);
                     }),
   

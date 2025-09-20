@@ -8,6 +8,7 @@ use App\Filament\Resources\Senders\Pages\ListSenders;
 use App\Filament\Resources\Senders\Pages\ViewSender;
 use App\Filament\Resources\Senders\Pages\ManageAddresses;
 use App\Filament\Resources\Senders\Pages\ManagePhones;
+use App\Filament\Resources\Senders\Pages\ManageReceivers;
 use App\Filament\Resources\Senders\Schemas\SenderForm;
 use App\Filament\Resources\Senders\Schemas\SenderInfolist;
 use App\Filament\Resources\Senders\Tables\SendersTable;
@@ -67,6 +68,7 @@ class SenderResource extends Resource
             'edit' => EditSender::route('/{record}/edit'),
             'addresses' => Pages\ManageAddresses::route('/{record}/addresses'),
             'phones' => Pages\ManagePhones::route('/{record}/phones'),
+            'receivers' => Pages\ManageReceivers::route('/{record}/receivers'),
         ];
     }
 
@@ -94,11 +96,25 @@ class SenderResource extends Resource
 
     public static function getRecordSubNavigation(Page $page): array
     {
-        return $page->generateNavigationItems([
+        $items = $page->generateNavigationItems([
             Pages\ViewSender::class,
             Pages\EditSender::class,
             Pages\ManageAddresses::class,
             Pages\ManagePhones::class,
+            Pages\ManageReceivers::class,
         ]);
+
+        // Agregar badge al item de ManageReceivers
+        foreach ($items as $item) {
+            if ($item->getUrl() === Pages\ManageReceivers::getUrl(['record' => $page->getRecord()])) {
+                $receiversCount = $page->getRecord()->receivers()->count();
+                if ($receiversCount > 0) {
+                    $item->badge($receiversCount);
+                }
+                break;
+            }
+        }
+
+        return $items;
     }
 }

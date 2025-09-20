@@ -21,6 +21,9 @@ use Filament\Forms\Components\Hidden;
 use Illuminate\Validation\ValidationException;
 use Filament\Notifications\Notification;
 use Filament\Actions\Action;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+
 
 class CreateSender extends CreateRecord
 {
@@ -191,5 +194,34 @@ class CreateSender extends CreateRecord
             ->icon('heroicon-o-x-mark');
     }
 
+    protected function getCreatedNotification(): ?Notification
+    {
+        return Notification::make()
+            ->success()
+            ->icon('heroicon-o-check-circle')
+            ->title('Remitente creado')
+            ->body('El remitente ha sido creado satisfactoriamente.');
+    }
+
+    protected function afterCreate(): void
+    {
+       //Db notification after save
+       $user = Auth::user();
+
+       Notification::make()
+            ->success()
+            ->icon('heroicon-o-check-circle')
+            ->title("{$user->name} creó el remitente.")
+            ->body('El remitente ID #' . str_pad(intval($this->getRecord()->id), 4, '0', STR_PAD_LEFT) .' ha sido creado satisfactoriamente.')
+            ->actions([
+                Action::make('view')
+                    ->button()
+                    ->label('Ver remitente')
+                    ->icon('heroicon-o-eye')
+                    ->link()
+                    ->url($this->getResource()::getUrl('edit', ['record' => $this->getRecord()]), shouldOpenInNewTab: true),
+            ])
+            ->sendToDatabase(User::all());
+    }
 
 }

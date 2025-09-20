@@ -9,6 +9,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Select;
 use App\Filament\Resources\Senders\Schemas\PhoneForm;
 use Filament\Notifications\Notification;
+use App\Models\User;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
@@ -42,10 +43,14 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
         $this->data[$this->nextId] = $data;
         $this->nextId++;
         
-        Notification::make()
-            ->title('Nuevo teléfono agregado')
-            ->success()
-            ->send();
+        // Enviar notificación a todos los usuarios cuando se crea un teléfono
+        
+            Notification::make()
+                ->title('Nuevo Teléfono Creado')
+                ->body("Se ha agregado satisfactoriamente el teléfono")
+                ->icon('heroicon-o-phone')
+                ->iconColor('info')
+                ->send();
 
         // Notificar al padre (página CreateSender) para sincronizar el Repeater "phones"
         // Eventos específicos y snapshot completo para mantener sincronizado el Repeater
@@ -124,9 +129,20 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
                         'trabajo' => 'Trabajo',
                         default => ucfirst($state),
                     }),
-                TextColumn::make('notes')
-                    ->label('Nota')
-                    ->placeholder('N/A'),
+                TextColumn::make('comment')
+                    ->label('Comentario')
+                    ->limit(35, end: '...')
+                    ->placeholder('N/A')
+                    ->tooltip(function (TextColumn $column): ?string {
+                        $state = $column->getState();
+                
+                        if (strlen($state) <= $column->getCharacterLimit()) {
+                            return null;
+                        }
+                
+                        // Only render the tooltip if the column contents exceeds the length limit.
+                        return $state;
+                    }),
                 TextColumn::make('is_primary')
                     ->label('Primario')
                     ->badge()
@@ -159,6 +175,7 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
                         ->modalCloseButton(true)
                         ->modalCancelActionLabel('Cancelar')
                         ->modalSubmitActionLabel('Guardar')
+                        ->successNotification(null)
                         ->fillForm(fn (array $record): array => $record)
                         ->schema(PhoneForm::getSchema())
                         ->action(function (array $data, array $record, $livewire): void {
@@ -174,6 +191,7 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
                         ->modalDescription('Esta acción no se puede deshacer.')
                         ->modalSubmitActionLabel('Sí, eliminar')
                         ->modalCancelActionLabel('Cancelar')
+                        ->successNotification(null)
                         ->action(function (array $record): void {
                             $this->deleteRecord($record);
                         }),
@@ -187,6 +205,7 @@ class PhoneTable extends Component implements HasActions, HasSchemas, HasTable
                     ->modalWidth('xl')
                     ->modalCloseButton(true)
                     ->modalSubmitActionLabel('Agregar')
+                    ->successNotification(null)
                     ->schema(PhoneForm::getSchema())
                     ->action(function (array $data, $livewire): void {
                         $this->createRecord($data);

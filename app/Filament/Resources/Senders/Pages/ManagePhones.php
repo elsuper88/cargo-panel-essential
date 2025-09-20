@@ -23,6 +23,10 @@ use RalphJSmit\Filament\Activitylog\Filament\Actions\TimelineAction;
 use RalphJSmit\Filament\Activitylog\Filament\Infolists\Components\Timeline;
 use Spatie\Activitylog\Models\Activity;
 use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+use App\Models\User;
 
 class ManagePhones extends ManageRelatedRecords
 {
@@ -88,7 +92,32 @@ class ManagePhones extends ManageRelatedRecords
                 ->modalSubmitActionLabel('Guardar')
                 ->action(function ($data) {
                     $sender = $this->getRecord();
-                    $sender->phones()->create($data);
+                    $phone = $sender->phones()->create($data);
+                    
+                    // Notificación local
+                    Notification::make()
+                        ->success()
+                        ->icon('heroicon-o-phone')
+                        ->title('Teléfono creado')
+                        ->body('El teléfono ha sido creado satisfactoriamente.')
+                        ->send();
+                    
+                    // Notificación de base de datos para todos los usuarios
+                    $user = Auth::user();
+                    Notification::make()
+                        ->success()
+                        ->icon('heroicon-o-phone')
+                        ->title("{$user->name} creó un nuevo teléfono")
+                        ->body('Se ha creado un nuevo teléfono para el remitente ' . Str::markdown('**' . str_pad(intval($sender->id), 4, '0', STR_PAD_LEFT) . '**') . '.')
+                        ->actions([
+                            Action::make('view')
+                                ->button()
+                                ->label('Ver teléfono')
+                                ->icon('heroicon-o-eye')
+                                ->link()
+                                ->url($this->getResource()::getUrl('phones', ['record' => $sender]), shouldOpenInNewTab: true),
+                        ])
+                        ->sendToDatabase(User::all());
                 }),
         ];
     }
@@ -186,6 +215,32 @@ class ManagePhones extends ManageRelatedRecords
                         ->form(PhoneForm::getSchema())
                         ->action(function ($data, $record) {
                             $record->update($data);
+                            
+                            // Notificación local
+                            Notification::make()
+                                ->success()
+                                ->icon('heroicon-o-pencil-square')
+                                ->title('Teléfono actualizado')
+                                ->body('El teléfono ha sido actualizado satisfactoriamente.')
+                                ->send();
+                            
+                            // Notificación de base de datos para todos los usuarios
+                            $user = Auth::user();
+                            $sender = $this->getRecord();
+                            Notification::make()
+                                ->success()
+                                ->icon('heroicon-o-pencil-square')
+                                ->title("{$user->name} actualizó un teléfono")
+                                ->body('Se ha actualizado un teléfono del remitente ' . Str::markdown('**' . str_pad(intval($sender->id), 4, '0', STR_PAD_LEFT) . '**') . '.')
+                                ->actions([
+                                    Action::make('view')
+                                        ->button()
+                                        ->label('Ver teléfono')
+                                        ->icon('heroicon-o-eye')
+                                        ->link()
+                                        ->url($this->getResource()::getUrl('phones', ['record' => $sender]), shouldOpenInNewTab: true),
+                                ])
+                                ->sendToDatabase(User::all());
                         }),
                     
                     TimelineAction::make()
@@ -340,7 +395,36 @@ class ManagePhones extends ManageRelatedRecords
                         ->modalHeading('¿Seguro que deseas borrar este teléfono?')
                         ->modalDescription('Esta acción es irreversible.')
                         ->modalSubmitActionLabel('Sí, Borrar')
-                        ->modalCancelActionLabel('Cancelar'),
+                        ->modalCancelActionLabel('Cancelar')
+                        ->action(function ($record) {
+                            $sender = $this->getRecord();
+                            $record->delete();
+                            
+                            // Notificación local
+                            Notification::make()
+                                ->success()
+                                ->icon('heroicon-o-trash')
+                                ->title('Teléfono eliminado')
+                                ->body('El teléfono ha sido eliminado satisfactoriamente.')
+                                ->send();
+                            
+                            // Notificación de base de datos para todos los usuarios
+                            $user = Auth::user();
+                            Notification::make()
+                                ->success()
+                                ->icon('heroicon-o-trash')
+                                ->title("{$user->name} eliminó un teléfono")
+                                ->body('Se ha eliminado un teléfono del remitente ' . Str::markdown('**' . str_pad(intval($sender->id), 4, '0', STR_PAD_LEFT) . '**') . '.')
+                                ->actions([
+                                    Action::make('view')
+                                        ->button()
+                                        ->label('Ver teléfonos')
+                                        ->icon('heroicon-o-eye')
+                                        ->link()
+                                        ->url($this->getResource()::getUrl('phones', ['record' => $sender]), shouldOpenInNewTab: true),
+                                ])
+                                ->sendToDatabase(User::all());
+                        }),
                 ]),
             ])
             ->bulkActions([
