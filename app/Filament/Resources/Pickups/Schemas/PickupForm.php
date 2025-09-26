@@ -563,13 +563,85 @@ class PickupForm
                                 ->placeholder('1.00')
                                 ->required(),
 
-                            TextInput::make('name')
+                            SearchableInput::make('name')
                                 ->label('Nombre')
-                                ->required(),
-
-                            Textarea::make('description')
-                                ->label('Descripción')
-                                ->placeholder('Describa el artículo'),
+                                ->required()
+                                ->placeholder('Empieza a escribir para buscar')
+                                ->searchUsing(function(string $search){
+                                    return Item::query()
+                                        ->where('name', 'like', "%$search%")
+                                        ->limit(15)
+                                        ->get()
+                                        ->map(fn ($item) => SearchResult::make(
+                                            $item->name,
+                                            new HtmlString(
+                                                filled($item->properties)
+                                                    ? sprintf(
+                                                        '<span class="flex items-center gap-x-3 justify-between"><span>%s</span>%s</span>',
+                                                        e($item->name),
+                                                        Blade::render('<x-tabler-settings-2 class="fi-ta-icon-item fi-ta-icon-item-size-md h-5 w-5 fi-color-custom text-custom-500 dark:text-custom-400 fi-color-primary" style="--c-400:var(--primary-400);--c-500:var(--primary-500);"/>')
+                                                    )
+                                                    : "<span>{$item->name}</span>"
+                                            )
+                                        )->withData('name', $item->name)
+                                         ->withData('description', $item->description)
+                                         ->withData('properties', $item->properties)
+                                        )
+                                        ->toArray();
+                                })
+                                ->onItemSelected(function(SearchResult $item, $set){
+                                    $set('description', $item->get('description'));
+                                    $set('properties', $item->get('properties'));
+                                }),
+        
+                            Group::make([
+                                TextInput::make('description')
+                                    ->visible(fn ($get) => !filled($get('properties')))
+                                    ->label('Descripción')
+                                    ->placeholder('Descripción del artículo')
+                                    ->beforeContent(function ($component) {
+                                        $statePath = $component->getStatePath();
+                                        $statePath = str_replace('description', 'name', $statePath);
+                                        return new HtmlString(Blade::render('<x-filament::loading-indicator class="h-5 w-5" wire:loading wire:target="' . $statePath . '" />'));
+                                    }),
+                                
+                                Section::make('properties_section')
+                                    ->visible(fn ($get) => filled($get('properties')))
+                                    ->heading(function () {
+                                        $iconHtml = Blade::render('<x-tabler-settings-2 class="fi-ta-icon-item fi-ta-icon-item-size-md h-5 w-5 fi-color-custom text-custom-500 dark:text-custom-400 fi-color-primary" style="--c-400:var(--primary-400);--c-500:var(--primary-500);" />');
+                                        return new HtmlString(<<<HTML
+                                            <div class="inline-flex items-center gap-x-2 text-sm font-medium leading-6 text-gray-950 dark:text-white">
+                                                {$iconHtml}
+                                                <span>Propiedades</span>
+                                            </div>
+                                        HTML);
+                                    })
+                                    ->collapsible()
+                                    ->collapsed()
+                                    ->compact()
+                                    ->extraAttributes(['style' => 'padding-left: 0.75rem;'])
+                                    ->schema([
+                                        CheckboxList::make('selected_properties')
+                                            ->label('')
+                                            ->options(function ($get) {
+                                                $properties = $get('properties');
+                                                if (!filled($properties)) {
+                                                    return [];
+                                                }
+                                                $propertyArray = array_map('trim', explode(',', $properties));
+                                                return array_combine($propertyArray, $propertyArray);
+                                            })
+                                            ->afterStateUpdated(function ($state, $set) {
+                                                // Convertir array de propiedades seleccionadas a string
+                                                $description = is_array($state) ? implode(', ', array_filter($state)) : '';
+                                                $set('description', $description);
+                                            })
+                                            ->columns(2)
+                                            ->live()
+                                    ]),
+                            ]),
+                                
+                            Hidden::make('properties'),
                         ])
                         ->action(function ($set, $get, $data) {
                             //agregar el item al repeater
