@@ -105,3 +105,10 @@ node_modules/
 
 # Composer
 vendor/codeat3/blade-google-material-design-icons
+vendor/blade-google-material-design-icons
+public/vendor/blade-google-material-design-icons
+lang/vendor
+public/vendor
+lang/vendor
+docker/
+resources/views/errors/

@@ -27,6 +27,7 @@ use RalphJSmit\Filament\Activitylog\FilamentActivitylog;
 
 class AdminPanelProvider extends PanelProvider
 {
+    
     public function panel(Panel $panel): Panel
     {
         return $panel
@@ -40,6 +41,7 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => '#059669',
             ])
+            
             ->navigationGroups([
                 'Contactos',
                 'Clientes',
@@ -82,5 +84,6 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ]);
+            
     }
 }

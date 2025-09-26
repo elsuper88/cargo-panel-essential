@@ -45,6 +45,11 @@ class Receiver extends Model
         return "{$this->fname} {$this->lname}";
     }
 
+    public function pickups(): HasMany
+    {
+        return $this->hasMany(Pickup::class);
+    }
+
     public function getPrimaryAddressAttribute(): string
     {
         // Eager-loaded collection de direcciones
