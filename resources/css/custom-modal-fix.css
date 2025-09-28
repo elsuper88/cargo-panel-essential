@@ -1,1 +1,52 @@
-/* Las reglas CSS han sido movidas a resources/css/app.css para mejor compilación con Vite */
+
+.fi-select-input .fi-select-input-ctn.fi-select-input-ctn-option-labels-not-wrapped .fi-select-input-option>span {
+    white-space: normal!important;
+}
+
+.fi-modal>.fi-modal-window-ctn>.fi-modal-window .fi-modal-footer.fi-sticky {
+    bottom: calc(var(--spacing)*-4)!important;
+  
+}
+
+.fi-modal>.fi-modal-window-ctn>.fi-modal-window .fi-modal-header.fi-sticky {
+    top: calc(var(--spacing)*-4)!important;
+}
+
+/* Fix para modales anidados en Filament v4 */
+/* .fi-modal-window {
+    position: fixed !important;
+    z-index: 9999 !important;
+} */
+
+/* Asegurar que el modal hijo tenga z-index más alto */
+/* .fi-modal-window .fi-modal-window {
+    z-index: 10000 !important;
+} */
+
+/* Asegurar que el backdrop del modal hijo esté por encima */
+/* .fi-modal-window .fi-modal-backdrop {
+    z-index: 9998 !important;
+} */
+
+/* Asegurar que el modal hijo tenga posición fija */
+/* .fi-modal-window .fi-modal-window {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+} */
+
+/* Asegurar que el contenido del modal hijo sea visible */
+/* .fi-modal-window .fi-modal-content {
+    max-height: 90vh !important;
+    overflow-y: auto !important;
+} */
+
+/* Asegurar que el footer del modal hijo sea visible */
+/* .fi-modal-window .fi-modal-footer {
+    position: sticky !important;
+    bottom: 0 !important;
+    background: inherit !important;
+    border-top: 1px solid rgb(229 231 235) !important;
+    padding: 1rem !important;
+} */

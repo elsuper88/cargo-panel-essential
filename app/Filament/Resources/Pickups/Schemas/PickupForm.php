@@ -37,7 +37,12 @@ use Filament\Actions\ActionGroup;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Schemas\Components\Icon;
 use Filament\Support\Enums\FontWeight;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Flex;
+use Filament\Support\Enums\TextSize;
+use Filament\Schemas\Components\Livewire;
+
+
 
 
 
@@ -308,6 +313,8 @@ class PickupForm
                 Hidden::make('qty'),
                 Hidden::make('name'),
                 Hidden::make('description'),
+                Hidden::make('selected_properties'),
+                Hidden::make('properties'),
                 Hidden::make('time')->dehydrated(false),
             ])
             ->orderColumn('sort')
@@ -343,6 +350,12 @@ class PickupForm
                     foreach ($state as $index => $item) {
                         $itemKey = $index;
                         //array index position
+
+                        //Si properties tiene valor entonces description debe ser vacio
+                        $item['properties'] = trim($item['properties']);
+                        $item['properties'] = $item['properties'] ? $item['properties'] : null;
+                        $item['description'] = $item['properties'] ? null : $item['description'];
+                        $item['selected_properties'] = $item['selected_properties'] ?? [];
                         $item['index'] = $index;
                         $item['nameandindex'] = [
                             'position' => $position++,
@@ -536,8 +549,24 @@ class PickupForm
                                     ->schema([
                                         // Aqui van los campos / informacion extra del item a mostrar al colapsar
                                         TextEntry::make('description')
-                                            ->placeholder('El articulo no tiene descripción')
                                             ->hiddenLabel()
+                                            ->visible(fn($get) => $get('properties') == null),
+                                        
+
+                                        \App\Filament\Infolists\Components\PropertiesListEntry::make('propiedades')
+                                            ->hiddenLabel()
+                                            ->visible(fn($get) => $get('properties') != null)
+                                            ->state(function ($get) {
+                                                return [
+                                                    'properties' => $get('properties'),
+                                                    'selected_properties' => $get('selected_properties')
+                                                ];
+                                            }),
+
+                                        TextEntry::make('selected_properties')->hidden(),
+                                        TextEntry::make('properties')->hidden(),
+                                        
+                                        
                                            
                                     ]),
                                
@@ -599,7 +628,7 @@ class PickupForm
                                     ->visible(fn ($get) => !filled($get('properties')))
                                     ->label('Descripción')
                                     ->placeholder('Descripción del artículo')
-                                    ->beforeContent(function ($component) {
+                                    ->afterLabel(function ($component) {
                                         $statePath = $component->getStatePath();
                                         $statePath = str_replace('description', 'name', $statePath);
                                         return new HtmlString(Blade::render('<x-filament::loading-indicator class="h-5 w-5" wire:loading wire:target="' . $statePath . '" />'));
@@ -607,6 +636,7 @@ class PickupForm
                                 
                                 Section::make('properties_section')
                                     ->visible(fn ($get) => filled($get('properties')))
+                                    ->secondary()
                                     ->heading(function () {
                                         $iconHtml = Blade::render('<x-tabler-settings-2 class="fi-ta-icon-item fi-ta-icon-item-size-md h-5 w-5 fi-color-custom text-custom-500 dark:text-custom-400 fi-color-primary" style="--c-400:var(--primary-400);--c-500:var(--primary-500);" />');
                                         return new HtmlString(<<<HTML
@@ -617,18 +647,18 @@ class PickupForm
                                         HTML);
                                     })
                                     ->collapsible()
-                                    ->collapsed()
                                     ->compact()
-                                    ->extraAttributes(['style' => 'padding-left: 0.75rem;'])
                                     ->schema([
                                         CheckboxList::make('selected_properties')
-                                            ->label('')
+                                            ->hiddenLabel()
                                             ->options(function ($get) {
                                                 $properties = $get('properties');
                                                 if (!filled($properties)) {
                                                     return [];
                                                 }
-                                                $propertyArray = array_map('trim', explode(',', $properties));
+                                                $propertyArray = is_string($properties) 
+                                                    ? array_map('trim', explode(',', $properties))
+                                                    : (array) $properties;
                                                 return array_combine($propertyArray, $propertyArray);
                                             })
                                             ->afterStateUpdated(function ($state, $set) {
@@ -740,7 +770,9 @@ class PickupForm
                                         if (!filled($properties)) {
                                             return [];
                                         }
-                                        $propertyArray = array_map('trim', explode(',', $properties));
+                                        $propertyArray = is_string($properties) 
+                                            ? array_map('trim', explode(',', $properties))
+                                            : (array) $properties;
                                         return array_combine($propertyArray, $propertyArray);
                                     })
                                     ->afterStateUpdated(function ($state, $set) {
