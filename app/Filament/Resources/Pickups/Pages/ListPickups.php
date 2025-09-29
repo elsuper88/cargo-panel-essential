@@ -51,7 +51,7 @@ class ListPickups extends ListRecords
                     return $data;
                 }),
 
-            Action::make('agregarruta')
+            Action::make('agregarRecogida')
                 ->label('Crear recogida')
                 ->icon('heroicon-o-plus')
                 ->modalWidth('sm')
@@ -62,7 +62,7 @@ class ListPickups extends ListRecords
                         ->relationship(name: 'sender', titleAttribute: 'fname')
                         ->searchable(['fname', 'lname'])
                         ->searchDebounce(200)
-                        ->getOptionLabelFromRecordUsing(fn (Model $record) => "{$record->full_name} ")
+                        ->getOptionLabelFromRecordUsing(fn ($record) => "{$record->full_name} ")
                         ->preload()
                         ->required(),
                 ])

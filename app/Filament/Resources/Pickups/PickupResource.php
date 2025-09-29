@@ -48,8 +48,8 @@ class PickupResource extends Resource
     {
         return [
             'index' => ListPickups::route('/'),
-            //'create' => CreatePickup::route('/create'),
-            //'edit' => EditPickup::route('/{record}/edit'),
+            'create' => CreatePickup::route('/create'),
+            'edit' => EditPickup::route('/{record}/edit'),
         ];
     }
 
